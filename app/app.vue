@@ -36,6 +36,20 @@ import { rememberAuthState, restoreAuthState, useAccount, useAuthKnown, useAuthS
 const { $posthog } = useNuxtApp()
 const passport = usePassportStore()
 
+// ── Canonical URL ────────────────────────────────────────────────────
+// Every path serves the same SPA shell, and /explore and /branches only
+// redirect in the browser, so Google sees several URLs showing one page.
+// Name the page's own path (after any redirect) on the site's address,
+// without its query or a trailing slash. Not in error.vue: error pages
+// should name no canonical.
+const route = useRoute()
+useHead({
+  link: computed(() => [{
+    rel: 'canonical',
+    href: `https://www.librarypassport.ca${route.path === '/' ? '/' : route.path.replace(/\/+$/, '')}`,
+  }]),
+})
+
 // ── Achievement tracking ─────────────────────────────────────────────
 // Report badges earned during this visit. The baseline is taken after the
 // initial account sync (below), so badges earned on another device and
