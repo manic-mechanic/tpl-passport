@@ -44,6 +44,16 @@ export default defineNuxtConfig({
       title: 'Library Passport',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+        // Search and link previews. In the static shell rather than set per
+        // page, so crawlers and chat apps that don't run JS see it too.
+        // Without a description Google built its snippet from Home's text.
+        { name: 'description', content: 'Collect a stamp at all 100 Toronto Public Library branches. Check in on your phone, earn badges, and find day trips and events near you. An unofficial, free app.' },
+        { property: 'og:type', content: 'website' },
+        { property: 'og:site_name', content: 'Library Passport' },
+        { property: 'og:title', content: 'Library Passport' },
+        { property: 'og:description', content: 'Collect a stamp at all 100 Toronto Public Library branches.' },
+        { property: 'og:image', content: 'https://www.librarypassport.ca/tpl-meta.png' },
+        { name: 'twitter:card', content: 'summary' },
         // PWA + iOS installability
         { name: 'theme-color', content: '#001c71', media: '(prefers-color-scheme: light)' },
         { name: 'theme-color', content: '#111850', media: '(prefers-color-scheme: dark)' },
