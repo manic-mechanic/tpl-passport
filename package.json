@@ -1,6 +1,6 @@
 {
   "name": "tpl-passport",
-  "version": "1.1.0",
+  "version": "2026.12.0",
   "type": "module",
   "private": true,
   "scripts": {
@@ -23,29 +23,29 @@
     "@fontsource/special-elite": "^5.3.0",
     "@opentelemetry/api": "^1.10.0",
     "@pinia/nuxt": "^0.11.3",
-    "@sentry/nuxt": "^11.16.0",
+    "@sentry/nuxt": "^11.19.0",
     "@tpl-passport/shared": "file:./packages/shared",
-    "better-auth": "^1.7.27",
+    "better-auth": "^1.7.28",
     "boring-avatars": "^2.0.4",
     "jsqr": "^1.4.0",
-    "nuxt": "^4.6.4",
+    "nuxt": "^4.7.0",
     "pinia": "^3.0.1",
-    "posthog-js": "^1.453.2",
+    "posthog-js": "^1.455.4",
     "vaul-vue": "^0.4.1",
     "vue": "^3.5.46",
-    "vue-router": "^5.5.1"
+    "vue-router": "^5.5.3"
   },
   "devDependencies": {
     "@eslint/js": "^9.38.0",
     "@pinia/testing": "^1.0.3",
     "@playwright/test": "^1.65.1",
-    "@types/node": "^24.19.2",
+    "@types/node": "^24.19.4",
     "eslint": "^9.38.0",
     "eslint-plugin-vue": "^10.5.1",
     "globals": "^17.14.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.74.0",
-    "vitest": "^5.1.1",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.3.14"
   },
   "overrides": {

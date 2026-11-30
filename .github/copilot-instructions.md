@@ -19,14 +19,14 @@ Use npm scripts from `package.json`:
 
 ## High-level architecture
 
-- This is a Nuxt 3 SPA (`ssr: false`) with a mobile-first UI and client-heavy behavior (`app/`).
+- This is a Nuxt 4 SPA (`ssr: false`) with a mobile-first UI and client-heavy behavior (`app/`).
 - Core user state lives in Pinia (`app/stores/passport.ts`) and persists to `localStorage` (`tpl-passport` key). The app remains fully usable offline/local-first.
 - Cross-device sync is layered on top of local state:
   - Auth via Better Auth client (`app/lib/auth-client.ts`) using centralized auth base config (`app/lib/config.ts`).
   - Check-ins/profile sync via best-effort fetch helpers (`app/composables/useCheckInSync.ts`, `app/composables/useProfileSync.ts`).
   - On app mount (`app/app.vue`), session/profile/check-ins are reconciled; local-only check-ins are pushed up.
 - Server routes in this repo (`server/api/`) are proxy/integration endpoints (auth and sync live in the separate auth service at `https://auth.librarypassport.ca`):
-  - `all-events.get.js` and `branch-events.get.js` proxy Toronto CKAN event data and cache results.
+  - `all-events.get.ts` and `branch-events.get.ts` proxy Toronto CKAN event data and cache results.
 - Domain logic and static branch datasets are centralized in `packages/shared/`:
   - `packages/shared/src/*` contains framework-agnostic region/badge/stamp logic.
   - App composables like `useRegion` and `useBadges` re-export from shared package.
@@ -58,8 +58,11 @@ Use npm scripts from `package.json`:
 ## Related instruction sources already incorporated
 
 - `README.md` (app purpose, routes/features, stack context).
+- `CONTRIBUTING.md` (branches, PRs, merge method, versioning, releases).
 - `CLAUDE.md` (hard styling and implementation conventions, dev/prod behavior notes, test focus).
 
-## MCP servers configured for this repo
+## Branches, PRs and releases
 
-- Playwright MCP is configured at `.vscode/mcp.json` for browser-driven debugging and UI verification flows.
+- Branch from `dev` and open PRs against `dev`, not `main`. `main` is production and only takes the release PR from `dev`.
+- Don't bump `package.json`'s version in a feature PR; it's bumped once per release.
+- Full conventions (merge method, version rule, release steps) are in `CONTRIBUTING.md`.
