@@ -23,7 +23,10 @@
           <img :src="photoUrls[visit.timestamp] ?? undefined" class="visit-photo-thumb" alt="Check-in photo" />
         </button>
         <template v-if="editingNote === visit.timestamp">
-          <textarea v-model="noteInputs[visit.timestamp]" class="visit-note-input" placeholder="Add a note…" rows="3" />
+          <label class="visit-note-field">
+            <span class="visit-note-label">Note</span>
+            <textarea v-model="noteInputs[visit.timestamp]" class="visit-note-input" rows="3" />
+          </label>
           <div class="visit-note-actions">
             <button class="note-save-btn" @click="saveNote(visit.timestamp)">Save</button>
             <button class="note-cancel-btn" @click="editingNote = null">Cancel</button>
@@ -43,7 +46,9 @@
 import type { PassportCheckIn } from '~/types/passport'
 import { usePassportStore } from '~/stores/passport'
 import { getCheckInPhotoSrc, releasePhotoSrc, savePhoto } from '~/composables/usePhotoStore'
-import { compressPhoto, uploadCheckInPhoto } from '~/lib/checkInPhoto'
+import { compressPhoto } from '~/lib/checkInPhoto'
+import { backUpVisitPhoto } from '~/lib/visitPhoto'
+import { reportError } from '~/lib/reportError'
 import { canSyncToServer } from '~/composables/useAuthState'
 import IconNote from './icons/IconNote.vue'
 import IconPhoto from './icons/IconPhoto.vue'
@@ -112,18 +117,29 @@ async function onVisitPhotoCapture(event: Event, timestamp: string) {
   if (!file) return
   const blob = await compressPhoto(file)
   if (!blob) return
-  await savePhoto(timestamp, blob)
+  let saved = true
+  try {
+    await savePhoto(timestamp, blob)
+  } catch (error) {
+    // Not kept on this device: only the upload can keep it.
+    saved = false
+    reportError(error, { area: 'persistence', operation: 'save_photo' })
+    if (!canSyncToServer()) return
+  }
   releasePhotoSrc(photoUrls.value[timestamp])
   photoUrls.value[timestamp] = URL.createObjectURL(blob)
-  passport.markCheckInHasPhoto(timestamp)
+  // The new photo replaces any hosted one (and stays pending until its own
+  // hosted URL reaches the server). Mark it as loaded so the watcher doesn't
+  // reload it over the copy already showing.
+  photoLoadedFor.set(timestamp, '')
+  if (saved) void passport.markCheckInHasPhoto(timestamp)
   if (canSyncToServer()) {
-    const publicUrl = await uploadCheckInPhoto(blob)
-    if (publicUrl) {
+    void backUpVisitPhoto(timestamp, blob, (ts, url) => {
       // The new hosted URL would otherwise make the watcher reload this
       // photo; this device's copy is already showing.
-      photoLoadedFor.set(timestamp, publicUrl)
-      passport.markCheckInHasPhoto(timestamp, publicUrl)
-    }
+      photoLoadedFor.set(ts, url)
+      return passport.markCheckInHasPhoto(ts, url)
+    })
   }
 }
 </script>
@@ -229,10 +245,22 @@ async function onVisitPhotoCapture(event: Event, timestamp: string) {
   display: none;
 }
 
+.visit-note-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.visit-note-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
 .visit-note-input {
   width: 100%;
   padding: 8px 10px;
-  margin-top: 8px;
   font-size: 0.875rem;
   font-family: var(--font-body);
   color: var(--color-text);

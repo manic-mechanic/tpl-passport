@@ -1,42 +1,91 @@
 <template>
   <!-- Mode sub-tabs -->
   <nav class="mode-bar" role="tablist">
-    <button v-for="mode in MODES" :key="mode.id" class="mode-tab" :class="{ active: activeMode === mode.id }"
-            role="tab" :aria-selected="activeMode === mode.id" @click="activeMode = mode.id"
+    <NuxtLink v-for="m in MODES" :key="m.id" :to="`/explore/trips/${m.id}`" class="mode-tab"
+              :class="{ active: activeMode === m.id }" role="tab" :aria-selected="activeMode === m.id"
     >
-      <IconMode class="mode-icon" v-html="mode.icon" />
-      {{ mode.label }}
-    </button>
+      <IconMode class="mode-icon" v-html="m.icon" />
+      {{ m.label }}
+    </NuxtLink>
+    <div class="mode-tab mode-tab--soon" role="tab" aria-selected="false" aria-disabled="true"
+         aria-label="Bike and car routes coming soon"
+    >
+      <span class="mode-icons" aria-hidden="true">
+        <IconMode class="mode-icon" v-html="BIKE_ICON" />
+        <IconMode class="mode-icon" v-html="CAR_ICON" />
+      </span>
+      Coming soon
+    </div>
   </nav>
 
   <!-- Walking routes -->
-  <div v-if="activeMode === 'walk'" class="routes-list">
+  <div v-if="activeMode === 'walking'" class="routes-list">
     <NuxtLink v-for="tripRoute in routesWithProgress" :key="tripRoute.id" :to="'/day-trips/' + tripRoute.id" class="route-card" @click="$posthog?.capture('day_trip_tapped', { route_id: tripRoute.id, route_name: tripRoute.name, visited: tripRoute.visited, total: tripRoute.total })">
       <div class="route-meta-row">
         <span class="area-chip">{{ tripRoute.area }}</span>
-        <span class="route-info">🚶 {{ tripRoute.duration }} · {{ tripRoute.total }} stops</span>
+        <span class="route-info">{{ tripRoute.duration }} · {{ tripRoute.total }} stops</span>
         <IconChevron class="route-chevron" />
       </div>
       <p class="route-name">{{ tripRoute.name }}</p>
       <p class="route-desc">{{ tripRoute.description }}</p>
       <div class="route-stamps">
-        <div v-for="b in tripRoute.branchObjects.slice(0, 4)" :key="b.BranchCode" class="route-stamp-item">
-          <div :class="{ 'route-stamp-ghost': !passport.hasVisited(b.BranchCode) }">
+        <div v-for="b in tripRoute.branchObjects.slice(0, STAMPS_SHOWN)" :key="b.BranchCode" class="route-stamp-item">
+          <div class="route-stamp-box" :class="{ 'route-stamp-ghost': !passport.hasVisited(b.BranchCode) }">
             <StampShape :branch-code="b.BranchCode" :ward-no="b.WardNo" :size="40" />
           </div>
-          <span class="route-stamp-label">{{ b.BranchName.replace(/ Branch$/, '') }}</span>
+          <span class="route-stamp-label" :class="{ 'route-stamp-label-word': !/[ /]/.test(stampLabel(b)) }">{{ stampLabel(b) }}</span>
         </div>
-        <div v-if="tripRoute.branchObjects.length > 4" class="route-overflow">
-          +{{ tripRoute.branchObjects.length - 4 }}<br>More
+        <div v-if="tripRoute.branchObjects.length > STAMPS_SHOWN" class="route-overflow">
+          +{{ tripRoute.branchObjects.length - STAMPS_SHOWN }}
         </div>
       </div>
     </NuxtLink>
   </div>
 
-  <!-- Stubbed modes -->
-  <p v-else class="coming-soon">
-    {{ MODES.find(m => m.id === activeMode)?.label }} routes coming soon.
-  </p>
+  <!-- Transit: the ten Your Library Tour routes -->
+  <div v-else-if="activeMode === 'transit'" class="routes-list">
+    <section v-if="tourOn" class="tour-intro" :class="{ collapsed: tourCardCollapsed }">
+      <button type="button" class="tour-intro-head" :aria-expanded="!tourCardCollapsed" @click="toggleTourCard">
+        <span class="tour-tag">{{ LIBRARY_TOUR.hashtag }}</span>
+        <IconChevron class="tour-intro-chevron" aria-hidden="true" />
+      </button>
+      <template v-if="!tourCardCollapsed">
+        <p class="tour-text">
+          TTC routes between library branches, planned by the School of Cities at U of T.
+          Check in at every branch by {{ TOUR_END_SHORT }} for a postmark on your passport.
+        </p>
+        <a :href="LIBRARY_TOUR.url" target="_blank" rel="noopener" class="tour-learn"
+           aria-label="Learn more at UofT School of Cities (opens another site)"
+           @click="$posthog?.capture('tour_learn_more_tapped')"
+        >
+          Learn more at UofT School of Cities<IconExternal class="external-icon" aria-hidden="true" />
+        </a>
+      </template>
+    </section>
+
+    <NuxtLink v-for="tour in tourWithProgress" :key="tour.id" :to="`/tour/${tour.id}`"
+              class="route-card" :style="{ '--route-color': tour.color, '--route-on': textOnColor(tour.color) }"
+              @click="$posthog?.capture('tour_route_tapped', { route_id: tour.id, route_name: tour.title, visited: tour.visited, total: tour.total })"
+    >
+      <div class="route-meta-row tour-title-row">
+        <span class="tour-num" role="img" :aria-label="`Tour ${tour.id}`">{{ tour.id }}</span>
+        <p class="route-name">{{ tour.title }}</p>
+        <IconChevron class="route-chevron" />
+      </div>
+      <p class="route-info tour-hours">{{ formatHours(tour.travelMin) }}</p>
+      <div class="route-stamps">
+        <div v-for="b in tour.branchObjects.slice(0, STAMPS_SHOWN)" :key="b.BranchCode" class="route-stamp-item">
+          <div class="route-stamp-box" :class="{ 'route-stamp-ghost': !passport.hasVisited(b.BranchCode) }">
+            <StampShape :branch-code="b.BranchCode" :ward-no="b.WardNo" :size="40" />
+          </div>
+          <span class="route-stamp-label" :class="{ 'route-stamp-label-word': !/[ /]/.test(stampLabel(b)) }">{{ stampLabel(b) }}</span>
+        </div>
+        <div v-if="tour.branchObjects.length > STAMPS_SHOWN" class="route-overflow">
+          +{{ tour.branchObjects.length - STAMPS_SHOWN }}
+        </div>
+      </div>
+    </NuxtLink>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -44,44 +93,44 @@ import type { Branch } from '@tpl-passport/shared'
 import { usePassportStore } from '~/stores/passport'
 import { branchesByCode, buildMapsUrl } from '~/composables/useRegion'
 import routesData from '#data/routes.json'
+import { LIBRARY_TOUR, TOUR_END_SHORT, formatHours, isTourOn, routeProgress, textOnColor, tourRoutes } from '~/lib/libraryTour'
+import IconExternal from '~/components/icons/IconExternal.vue'
 import IconMode from '~/components/icons/IconMode.vue'
 import IconChevron from '~/components/icons/IconChevron.vue'
+import type { TripMode } from '~/lib/exploreRoutes'
+import { stampLabel } from '~/lib/stampLabel'
 
 // Day Trips tab: suggested multi-branch routes, filtered by transport mode.
 const { $posthog } = useNuxtApp()
 const passport = usePassportStore()
 
-type TransportMode = 'walk' | 'bike' | 'transit' | 'drive'
+// The mode comes from the route: /explore/trips/transit or /explore/trips/walking.
+const props = defineProps<{ mode?: TripMode }>()
 
-const activeMode = ref<TransportMode>('walk')
-
-watch(activeMode, (mode) => {
-  $posthog?.capture('transport_mode_changed', { mode })
+// Kept while another Explore tab is showing, when the route has no mode.
+const activeMode = ref<TripMode>(props.mode ?? 'transit')
+watch(() => props.mode, (mode) => {
+  if (!mode || mode === activeMode.value) return
+  activeMode.value = mode
+  // Analytics keeps the name the walking mode had before it was a route.
+  $posthog?.capture('transport_mode_changed', { mode: mode === 'walking' ? 'walk' : mode })
 })
 
-const MODES: { id: TransportMode, label: string, icon: string }[] = [
-  {
-    id: 'walk', label: 'Walk',
-    icon: '<circle cx="12" cy="4.5" r="1.5"/><path d="M10 8.5l-2 7h2.5l.5 4h2l.5-4H16l-2-7"/><path d="M10 8.5l2-1.5 2 1.5"/>',
-  },
-  {
-    id: 'bike', label: 'Bike',
-    icon: '<circle cx="6" cy="15" r="3"/><circle cx="18" cy="15" r="3"/><path d="M6 15l4-6h4l2 6"/><path d="M10 9l2 6"/><path d="M15 9h3"/>',
-  },
+const MODES: { id: TripMode, label: string, icon: string }[] = [
   {
     id: 'transit', label: 'Transit',
     icon: '<rect x="6" y="3" width="12" height="15" rx="2"/><path d="M6 11h12"/><path d="M9 7h2M13 7h2"/><path d="M8 18l-1 3M16 18l1 3"/>',
   },
   {
-    id: 'drive', label: 'Drive',
-    icon: '<path d="M5 11l2-5h10l2 5v5H5z"/><circle cx="8.5" cy="16" r="1.5"/><circle cx="15.5" cy="16" r="1.5"/><path d="M5 13h14"/>',
+    id: 'walking', label: 'Walking',
+    icon: '<circle cx="12" cy="4.5" r="1.5"/><path d="M10 8.5l-2 7h2.5l.5 4h2l.5-4H16l-2-7"/><path d="M10 8.5l2-1.5 2 1.5"/>',
   },
 ]
 
 // ── Suggested Routes ─────────────────────────────────────────────────
 const routesWithProgress = computed(() =>
   routesData
-    .filter(r => r.mode === activeMode.value)
+    .filter(r => r.mode === (activeMode.value === 'walking' ? 'walk' : 'transit'))
     .map(r => {
       const branchObjects = r.branches.map(code => branchesByCode[code]).filter((b): b is Branch => !!b)
       const visited = branchObjects.filter(b => passport.hasVisited(b.BranchCode)).length
@@ -89,6 +138,44 @@ const routesWithProgress = computed(() =>
     })
 )
 
+// A route card previews its first three stamps; with "+n" for the rest,
+// that leaves each name column room for most two-word names.
+const STAMPS_SHOWN = 3
+
+const BIKE_ICON = '<circle cx="6" cy="15" r="3"/><circle cx="18" cy="15" r="3"/><path d="M6 15l4-6h4l2 6"/><path d="M10 9l2 6"/><path d="M15 9h3"/>'
+const CAR_ICON = '<path d="M5 11l2-5h10l2 5v5H5z"/><circle cx="8.5" cy="16" r="1.5"/><circle cx="15.5" cy="16" r="1.5"/><path d="M5 13h14"/>'
+
+// ── Your Library Tour (transit) ──────────────────────────────────────
+// The card shows while the tour is on; the routes stay after it ends.
+const tourOn = isTourOn()
+
+// The tour card can be collapsed to its title line; remembered on this device.
+const TOUR_CARD_KEY = 'tour_card_collapsed'
+const tourCardCollapsed = ref(false)
+onMounted(() => {
+  try {
+    tourCardCollapsed.value = localStorage.getItem(TOUR_CARD_KEY) === '1'
+  } catch {
+    // Storage unavailable: start expanded.
+  }
+})
+function toggleTourCard() {
+  tourCardCollapsed.value = !tourCardCollapsed.value
+  try {
+    localStorage.setItem(TOUR_CARD_KEY, tourCardCollapsed.value ? '1' : '0')
+  } catch {
+    // Not remembered this time.
+  }
+  $posthog?.capture('tour_card_toggled', { collapsed: tourCardCollapsed.value })
+}
+
+const tourWithProgress = computed(() =>
+  tourRoutes.map((r) => {
+    const { visited, total } = routeProgress(r, passport.visitedBranchCodes)
+    const branchObjects = r.branches.map(code => branchesByCode[code]).filter((b): b is Branch => !!b)
+    return { ...r, branchObjects, visited, total }
+  })
+)
 </script>
 
 <style scoped>
@@ -124,6 +211,7 @@ const routesWithProgress = computed(() =>
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
   -webkit-tap-highlight-color: transparent;
+  text-decoration: none;
   white-space: nowrap;
 }
 
@@ -135,6 +223,16 @@ const routesWithProgress = computed(() =>
   }
 }
 
+
+.mode-tab--soon {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.mode-icons {
+  display: flex;
+  gap: 4px;
+}
 
 .mode-icon {
   width: 20px;
@@ -208,6 +306,7 @@ const routesWithProgress = computed(() =>
   color: var(--color-text);
   line-height: 1.25;
   margin: 0;
+  text-wrap: balance;
 }
 
 .route-desc {
@@ -228,11 +327,21 @@ const routesWithProgress = computed(() =>
 }
 
 .route-stamp-item {
-  flex: 1;
+  /* Equal columns: a long name mustn't widen its own and squeeze the rest */
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
+}
+
+/* Stamps come in different shapes; a fixed-height box keeps every
+   branch name under them on the same line. */
+.route-stamp-box {
+  display: flex;
+  align-items: center;
+  height: 40px;
 }
 
 .route-stamp-ghost {
@@ -241,10 +350,19 @@ const routesWithProgress = computed(() =>
 }
 
 .route-stamp-label {
+  max-width: 100%;
   font-size: 0.625rem;
   color: var(--color-text-muted);
   text-align: center;
   line-height: 1.3;
+}
+
+/* A one-word name too long for its column is cut short (Ethennonnhawahstihnen’) */
+.route-stamp-label-word {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
 .route-overflow {
@@ -262,10 +380,106 @@ const routesWithProgress = computed(() =>
   line-height: 1.4;
 }
 
-.coming-soon {
-  font-size: 0.875rem;
-  color: var(--color-text-muted);
-  padding: 24px 0;
-  text-align: center;
+/* ── Your Library Tour ───────────────────────────────────────────── */
+.tour-intro {
+  padding: 12px 16px 14px;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  &.collapsed {
+    padding-bottom: 12px;
+  }
 }
+
+.tour-intro-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tour-tag {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--color-brand-text);
+}
+
+.tour-intro-chevron {
+  width: 14px;
+  height: 14px;
+  stroke: var(--color-text-muted);
+  transform: rotate(-90deg);
+  transition: transform 0.15s;
+}
+
+.tour-intro.collapsed .tour-intro-chevron {
+  transform: rotate(90deg);
+}
+
+.tour-text {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--color-text-mid);
+}
+
+.tour-learn {
+  align-self: flex-start;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* The number circle sits on the title's first line; the time goes under it */
+.tour-title-row {
+  align-items: flex-start;
+  gap: 4px;
+
+  & .tour-num {
+    margin-top: 1px;
+    margin-right: 2px;
+  }
+
+  /* the chevron sits partly in the card's padding, leaving the title room */
+  & .route-chevron {
+    margin-top: 3px;
+    margin-right: -6px;
+  }
+}
+
+.tour-hours {
+  margin: -7px 0 0 24px;
+}
+
+/* "+n": a stamp-sized square, level with the stamps */
+.route-stamps .route-overflow {
+  flex: 0 0 40px;
+  align-self: flex-start;
+  height: 40px;
+  min-height: 0;
+}
+
+.tour-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--route-color);
+  color: var(--route-on);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 </style>

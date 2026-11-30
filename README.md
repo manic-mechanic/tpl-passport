@@ -20,13 +20,14 @@ Open the app on your phone for the best experience — it's designed as a mobile
 | Screen | Description |
 |--------|-------------|
 | **Home** | Passport progress, recent visits, and earned badges; sign-in prompt for logged-out users |
-| **Explore** | Four tabs: nearby branches, walking day-trips, upcoming events, and badge suggestions |
+| **Explore** | Four tabs: nearby branches, day trips (walking routes, and the Your Library Tour transit routes), upcoming events, and badge suggestions |
 | **Check In** | Select a branch, add an optional note or photo, verify proximity, earn a stamp |
 | **Passport** | Stamp book across 5 alphabetical pages + an Extra Credit page for badges |
 | **History** | Check-in log grouped by recency; filter to visits with notes or photos |
 | **Branch detail** | Branch info, hours, events, services, and your visits with notes and photos |
 | **All branches** | A–Z directory of every branch with search and visited/unvisited filters |
 | **Day trip** | A curated multi-branch route with its stops and a one-tap Google Maps link |
+| **Library Tour route** | One of the ten [Next Stop: Your Library Tour](https://schoolofcities.utoronto.ca/opportunities/next-stop-your-library-tour/) transit routes: its ten branches, your progress, and the TTC rides between stops |
 | **Settings** | Sign in/out, theme picker (Light / Auto / Dark), install helper, dev-only demo mode |
 | **QR Print** | Printable branch QR codes for check-in campaigns |
 
@@ -43,7 +44,7 @@ Branch, hours and route data is static JSON in `packages/shared/data/`, sourced 
 
 ## Environments
 
-Production is [www.librarypassport.ca](https://www.librarypassport.ca), deployed from `main`. Every PR gets a Vercel preview.
+Production is [www.librarypassport.ca](https://www.librarypassport.ca), deployed from `main`. PRs merge into `dev`, which deploys to [dev.librarypassport.ca](https://dev.librarypassport.ca) (behind Vercel sign-in), and every PR gets its own Vercel preview. A release is one `dev` → `main` PR; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Configuration is in `.env.example`. `NUXT_PUBLIC_IS_DEV` turns on the dev-only UI (demo mode, location-check bypass toggle, QR scanner); `NUXT_PUBLIC_BYPASS_GEOFENCE` only takes effect when it's on.
 
@@ -58,4 +59,4 @@ Configuration is in `.env.example`. `NUXT_PUBLIC_IS_DEV` turns on the dev-only U
 - `npm run build` — build for production
 - `npx nuxi typecheck` — type-check the app and server
 
-CI runs lint, typecheck, unit tests, a production build and the Playwright suite on every PR and on `main`.
+CI runs lint, typecheck, unit tests, a production build and the Playwright suite on every PR and on pushes to `dev` and `main`.

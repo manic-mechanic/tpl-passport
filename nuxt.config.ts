@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises'
 import pkg from './package.json'
 import { fileURLToPath } from 'node:url'
 import { routePagesToStaticShell } from './build/vercelStaticShell'
+import { POSTHOG_API_HOST, POSTHOG_ASSETS_HOST, POSTHOG_PROXY_PATH } from './app/lib/posthogProxy'
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url))
 
@@ -18,7 +19,25 @@ export default defineNuxtConfig({
 
   modules: ['@pinia/nuxt', '@sentry/nuxt/module'],
 
-  css: ['~/assets/css/main.css'],
+  // Fonts are bundled with the app instead of loaded from Google Fonts. A
+  // stylesheet from fonts.googleapis.com in <head> blocks the first paint, so
+  // when that connection stalls (Private Relay, content blockers, flaky
+  // networks) the page stays blank until the browser gives up on it.
+  // Each file covers every subset (latin-ext, cyrillic, vietnamese, ...) by
+  // unicode-range, as Google did, so browsers only download what a page uses.
+  css: [
+    '@fontsource-variable/fraunces/opsz.css',
+    '@fontsource-variable/fraunces/opsz-italic.css',
+    '@fontsource/roboto/400.css',
+    '@fontsource/roboto/500.css',
+    '@fontsource/roboto/600.css',
+    '@fontsource/roboto/700.css',
+    '@fontsource/roboto-condensed/600.css',
+    '@fontsource/roboto-condensed/700.css',
+    '@fontsource/allerta-stencil/400.css',
+    '@fontsource/special-elite/400.css',
+    '~/assets/css/main.css',
+  ],
 
   app: {
     head: {
@@ -30,16 +49,41 @@ export default defineNuxtConfig({
         { name: 'theme-color', content: '#111850', media: '(prefers-color-scheme: dark)' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-title', content: 'Library Passport' },
-        { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
+        // Default, not black-translucent: since iOS 26.1, iOS draws a blur over
+        // a translucent status bar that the page can't turn off, and its edge
+        // shows as a hairline under the bar. With the default style iOS paints
+        // a solid bar from theme-color (the banner navy above). iOS reads this
+        // when the app is added to the Home Screen, so existing installs keep
+        // the old bar until they're removed and added again.
+        { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
+      ],
+      script: [
+        // tpl-passport.vercel.app, Vercel's built-in production address, has
+        // moved to www.librarypassport.ca. Send its visits to public/moving.html
+        // before the app starts, so the old address runs no analytics, error
+        // reporting or sign-in. That page moves any saved passport across
+        // (browsers keep each address's storage apart) and then redirects.
+        // Not a server redirect: that would strand saved passports there.
+        // Elsewhere: the fallback move from that page carries the passport in
+        // the URL fragment. Move it into sessionStorage and off the URL before
+        // Sentry or the app can record the URL; plugins/00.passport-move reads
+        // it. One script with an else: on the old address, replaceState would
+        // cancel the pending redirect. Names as in lib/siteMove.ts
+        // (MOVE_PARAM, MOVE_FRAGMENT_KEY).
+        {
+          innerHTML: "if(location.hostname==='tpl-passport.vercel.app'){location.replace('/moving.html?to='+encodeURIComponent(location.pathname+location.search+location.hash))}else if(/[?&]passport-move=1(&|$)/.test(location.search)&&location.hash){try{sessionStorage.setItem('tpl-passport-move-fragment',location.hash.slice(1))}catch(e){}history.replaceState(null,'',location.pathname+location.search)}",
+          tagPosition: 'head',
+        },
+        // Mark the installed app before first paint; main.css switches it to
+        // the pinned-document layout ("Installed app scrolling"). iOS Home
+        // Screen apps don't always match display-mode: standalone, so also
+        // check Safari's navigator.standalone.
+        {
+          innerHTML: "if(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)document.documentElement.classList.add('standalone')",
+          tagPosition: 'head',
+        },
       ],
       link: [
-        // Fonts
-        { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
-        { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
-        {
-          rel: 'stylesheet',
-          href: 'https://fonts.googleapis.com/css2?family=Allerta+Stencil&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400;1,9..144,600&family=Roboto:wght@400;500;600;700&family=Roboto+Condensed:wght@600;700&family=Special+Elite&display=swap',
-        },
         // PWA
         { rel: 'manifest', href: '/manifest.json' },
         { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon-192.png' },
@@ -75,7 +119,10 @@ export default defineNuxtConfig({
       bypassGeofence: false,
       authBase: 'https://auth.librarypassport.ca',
       posthogKey: '',
-      posthogHost: 'https://us.i.posthog.com',
+      // SHA-256 hashes of account emails whose devices are left out of
+      // analytics once signed in (see app/lib/internalUser.ts). Set by
+      // NUXT_PUBLIC_INTERNAL_EMAIL_HASHES, read at build time on Vercel.
+      internalEmailHashes: '',
       // Vercel deployment environment (production / preview / development),
       // captured at build time so the browser can tag Sentry events with it.
       vercelEnv: process.env.VERCEL_ENV ?? '',
@@ -106,6 +153,24 @@ export default defineNuxtConfig({
   // time, so on Vercel they take effect on the next deploy, not at runtime.
   // Other builds (CI's node server) keep reading them per request.
   routeRules: isVercelBuild ? { '/': { prerender: true } } : {},
+
+  nitro: {
+    vercel: {
+      config: {
+        // PostHog through our own domain, so content blockers that block
+        // posthog.com don't drop events (app/lib/posthogProxy.ts). Rewritten
+        // at Vercel's edge rather than with Nitro's `proxy` route rule, which
+        // would run every event through the server function and hide the
+        // visitor's IP from PostHog's location lookup. Query strings pass
+        // through. Assets first, as the catch-all would match them too.
+        routes: [
+          { src: `^${POSTHOG_PROXY_PATH}/static/(.*)$`, dest: `${POSTHOG_ASSETS_HOST}/static/$1` },
+          { src: `^${POSTHOG_PROXY_PATH}/array/(.*)$`, dest: `${POSTHOG_ASSETS_HOST}/array/$1` },
+          { src: `^${POSTHOG_PROXY_PATH}/(.*)$`, dest: `${POSTHOG_API_HOST}/$1` },
+        ],
+      },
+    },
+  },
 
   hooks: {
     // Guard against shipping client source maps: if the Nitro preset's public
