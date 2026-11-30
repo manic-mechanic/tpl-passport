@@ -47,11 +47,11 @@ export default defineNuxtConfig({
         // Search and link previews. In the static shell rather than set per
         // page, so crawlers and chat apps that don't run JS see it too.
         // Without a description Google built its snippet from Home's text.
-        { name: 'description', content: 'Collect a stamp at all 100 Toronto Public Library branches. Check in on your phone, earn badges, and find day trips and events near you. An unofficial, free app.' },
+        { name: 'description', content: 'Track your trips to the Toronto Public Library. Collect stamps, earn badges, find events, and save memories from your visits.' },
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: 'Library Passport' },
         { property: 'og:title', content: 'Library Passport' },
-        { property: 'og:description', content: 'Collect a stamp at all 100 Toronto Public Library branches.' },
+        { property: 'og:description', content: 'Track your trips to the Toronto Public Library. Collect stamps, earn badges, find events, and save memories from your visits.' },
         { property: 'og:image', content: 'https://www.librarypassport.ca/tpl-meta.png' },
         { name: 'twitter:card', content: 'summary' },
         // PWA + iOS installability
