@@ -20,25 +20,24 @@ Dependabot opens its PRs against `dev` too. Its minor, patch and GitHub Actions 
 
 ## Versioning
 
-Versions follow [semver](https://semver.org/) (`MAJOR.MINOR.PATCH`), applied to what the app's users see:
+Versions are dates, in the form `YEAR.MONTH.N`:
 
-- **Minor** (`1.2.0` → `1.3.0`): the release adds or changes a feature: a new screen, badge, route or setting, or a visible change to how something works.
-- **Patch** (`1.2.0` → `1.2.1`): the release only has fixes, copy changes, dependency updates or internal work.
-- **Major** (`1.x` → `2.0.0`): the release breaks something for existing users, such as dropping their stored passport data or making them sign in again, or it's a relaunch.
+- `YEAR` and `MONTH` are when the release ships. Write the month without a leading zero: March is `3`, not `03`.
+- `N` counts the releases in that month, starting at `0`. The first release in December 2026 is `2026.12.0`, the next is `2026.12.1`, and the first in January is `2027.1.0`.
 
-Choose the number from the largest change in the release. `package.json`'s version is sent with every Sentry event and PostHog event as `app_version`.
+`package.json` only accepts versions with three numbers and no leading zeros, which is why the day isn't in the version: the release's tag date records it. `package.json`'s version is sent with every Sentry event and PostHog event as `app_version`, so an error or a metric change shows which release, and so which month, it came from.
 
 ## Releases
 
 A release is one PR from `dev` into `main`:
 
-1. On `dev`, open a PR that bumps `version` in `package.json` (and `package-lock.json`, with `npm version <x.y.z> --no-git-tag-version`). Title it `Release vX.Y.Z`. Merge it into `dev`.
-2. Open a PR from `dev` into `main`, titled `Release vX.Y.Z`.
+1. On `dev`, open a PR that sets `version` in `package.json` and `package-lock.json` to the new version, with `npm version 2026.12.0 --no-git-tag-version` (for example). Title it `Release v2026.12.0`. Merge it into `dev`.
+2. Open a PR from `dev` into `main` with the same title.
 3. Merge it with a merge commit.
 
-When it merges, [`.github/workflows/release.yml`](.github/workflows/release.yml) tags the merge commit `vX.Y.Z` and creates a GitHub release whose notes list the PRs merged since the previous tag. If that version is already tagged, the workflow creates nothing and warns that the version needs a bump.
+When it merges, [`.github/workflows/release.yml`](.github/workflows/release.yml) tags the merge commit with `v` and the version (`v2026.12.0`) and creates a GitHub release whose notes list the PRs merged since the previous tag. If that version is already tagged, the workflow creates nothing and warns that the version needs a bump. The first release moves from the untagged `1.1.0` to the date scheme.
 
-To undo a bad release, roll back to the previous production deployment in Vercel, then fix it on `dev` and ship a patch release. If a fix has to go straight into `main`, merge `main` back into `dev` afterwards so the two don't diverge.
+To undo a bad release, roll back to the previous production deployment in Vercel, then fix it on `dev` and ship the fix as the next release. If a fix has to go straight into `main`, merge `main` back into `dev` afterwards so the two don't diverge.
 
 ## Merge method
 
