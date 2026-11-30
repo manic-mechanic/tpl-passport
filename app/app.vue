@@ -4,6 +4,7 @@
     <div class="status-bar-fill" aria-hidden="true" />
     <NuxtPage />
     <BottomNav />
+    <TourWelcomeSheet />
 
     <!-- Passport cover loading screen -->
     <Transition name="cover">
@@ -29,10 +30,25 @@ import { authClient } from '~/lib/auth-client'
 import { reportError } from '~/lib/reportError'
 import { isAuthReachableFrom } from '~/lib/authReachability'
 import { syncAccount } from '~/composables/useAccountSync'
-import { useAuthKnown, useSignedIn } from '~/composables/useAuthState'
+import { routeProgress, tourRoutes } from '~/lib/libraryTour'
+import { rememberAuthState, restoreAuthState, useAccount, useAuthKnown, useAuthSettled, useSignedIn } from '~/composables/useAuthState'
 
 const { $posthog } = useNuxtApp()
 const passport = usePassportStore()
+
+// ── Canonical URL ────────────────────────────────────────────────────
+// Every path serves the same SPA shell, and /explore and /branches only
+// redirect in the browser, so Google sees several URLs showing one page.
+// Name the page's own path (after any redirect) on the site's address,
+// without its query or a trailing slash. Not in error.vue: error pages
+// should name no canonical.
+const route = useRoute()
+useHead({
+  link: computed(() => [{
+    rel: 'canonical',
+    href: `https://www.librarypassport.ca${route.path === '/' ? '/' : route.path.replace(/\/+$/, '')}`,
+  }]),
+})
 
 // ── Achievement tracking ─────────────────────────────────────────────
 // Report badges earned during this visit. The baseline is taken after the
@@ -54,6 +70,24 @@ watch(badgeCtx, (ctx) => {
   }
 }, { deep: true })
 
+// ── Library Tour route completion tracking ──────────────────────────
+// Report routes completed during this visit. The baseline is taken after the
+// initial account sync (below), so routes finished on another device and
+// synced in on load aren't reported again.
+let routesDoneOnMount: Set<number> | null = null
+const routesDone = computed(() => tourRoutes
+  .filter(r => routeProgress(r, passport.visitedBranchCodes).complete)
+  .map(r => r.id))
+
+watch(routesDone, (ids) => {
+  if (!routesDoneOnMount) return
+  for (const id of ids) {
+    if (routesDoneOnMount.has(id)) continue
+    $posthog?.capture('tour_route_completed', { route_id: id })
+    routesDoneOnMount.add(id)
+  }
+})
+
 // ── Home branch change tracking ──────────────────────────────────────
 const homeBranchReady = ref(false)
 
@@ -68,6 +102,13 @@ const showCover = ref(false)
 // Track session so the homeBranch watcher knows whether to push updates.
 const isSignedIn = useSignedIn()
 const authKnown = useAuthKnown()
+const authSettled = useAuthSettled()
+const account = useAccount()
+
+// Start from the last visit's answer so signed-in screens draw at once,
+// then keep it up to date for the next visit.
+restoreAuthState()
+watch([isSignedIn, account], rememberAuthState, { deep: true })
 
 onMounted(async () => {
   if ('serviceWorker' in navigator) {
@@ -77,17 +118,32 @@ onMounted(async () => {
 
   // Sync auth → passport on every app load.
   // Covers: returning signed-in users, Google OAuth redirects (full page reload).
-  // If the auth server can't be reached, carry on as signed out.
+  // If the auth server can't be reached, keep the last visit's answer (signed
+  // out on a first visit) rather than replacing it with a guess.
   let data: typeof authClient.$Infer.Session | null = null
+  let checked = false
   try {
-    data = (await authClient.getSession()).data
+    const result = await authClient.getSession()
+    if (result.error) throw new Error(`getSession failed: ${result.error.message ?? result.error.status}`)
+    data = result.data
+    checked = true
   } catch (error) {
     if (isAuthReachableFrom(window.location.hostname)) {
       reportError(error, { area: 'auth', operation: 'get_session' })
     }
   }
-  isSignedIn.value = !!data
+  if (checked) {
+    isSignedIn.value = !!data
+    account.value = data
+      ? {
+          email: data.user.email,
+          // Same account as last time: keep what Settings learned about it.
+          isGoogle: account.value?.email === data.user.email ? account.value.isGoogle : null,
+        }
+      : null
+  }
   authKnown.value = true
+  authSettled.value = true
   const googlePendingTs = sessionStorage.getItem('google_signin_pending')
   if (googlePendingTs) sessionStorage.removeItem('google_signin_pending')
   if (data) {
@@ -102,6 +158,7 @@ onMounted(async () => {
   // Let auth-synced homeBranch watcher flush before enabling analytics
   await nextTick()
   homeBranchReady.value = true
+  routesDoneOnMount = new Set(routesDone.value)
   earnedOnMount = new Set(BADGES.filter(b => b.earned(badgeCtx.value)).map(b => b.id))
 })
 

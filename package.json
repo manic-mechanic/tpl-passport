@@ -16,31 +16,39 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@opentelemetry/api": "^1.9.1",
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource/allerta-stencil": "^5.3.0",
+    "@fontsource/roboto": "^5.3.0",
+    "@fontsource/roboto-condensed": "^5.3.0",
+    "@fontsource/special-elite": "^5.3.0",
+    "@opentelemetry/api": "^1.10.0",
     "@pinia/nuxt": "^0.11.3",
-    "@sentry/nuxt": "^11.12.0",
+    "@sentry/nuxt": "^11.16.0",
     "@tpl-passport/shared": "file:./packages/shared",
-    "better-auth": "^1.7.25",
+    "better-auth": "^1.7.27",
     "boring-avatars": "^2.0.4",
     "jsqr": "^1.4.0",
     "nuxt": "^4.6.4",
     "pinia": "^3.0.1",
-    "posthog-js": "^1.364.7",
+    "posthog-js": "^1.453.2",
     "vaul-vue": "^0.4.1",
-    "vue": "^3.5.45",
+    "vue": "^3.5.46",
     "vue-router": "^5.5.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.38.0",
     "@pinia/testing": "^1.0.3",
-    "@playwright/test": "^1.56.1",
+    "@playwright/test": "^1.65.1",
     "@types/node": "^24.19.2",
     "eslint": "^9.38.0",
     "eslint-plugin-vue": "^10.5.1",
-    "globals": "^16.4.0",
+    "globals": "^17.14.0",
     "typescript": "~5.9.3",
-    "typescript-eslint": "^8.46.1",
-    "vitest": "^4.1.12",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.1",
     "vue-tsc": "^3.3.14"
+  },
+  "overrides": {
+    "readdir-glob": "^4.0.0"
   }
 }

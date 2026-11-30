@@ -1,14 +1,15 @@
 <template>
   <div class="setting-row">
     <span class="setting-label">Email</span>
-    <button class="inline-open" @click="toggleChangeEmail">
+    <button class="inline-open" :disabled="disabled" @click="toggleChangeEmail">
       {{ showChangeEmail ? 'Close' : 'Change email' }}
     </button>
   </div>
   <div v-if="showChangeEmail" class="inline-form">
-    <input v-model="newEmail" class="inline-input" type="email" placeholder="New email address"
-           autocomplete="email" autocapitalize="none"
-    >
+    <label class="inline-field">
+      <span class="inline-label">New email</span>
+      <input v-model="newEmail" class="inline-input" type="email" autocomplete="email" autocapitalize="none">
+    </label>
     <p v-if="emailError" class="inline-error">{{ emailError }}</p>
     <div class="inline-actions">
       <button class="inline-cancel" @click="cancelChangeEmail">Cancel</button>
@@ -20,20 +21,23 @@
 
   <div class="setting-row">
     <span class="setting-label">Password</span>
-    <button class="inline-open" @click="toggleChangePassword">
+    <button class="inline-open" :disabled="disabled" @click="toggleChangePassword">
       {{ showChangePassword ? 'Close' : 'Change password' }}
     </button>
   </div>
   <div v-if="showChangePassword" class="inline-form">
-    <input v-model="currentPassword" class="inline-input" type="password" placeholder="Current password"
-           autocomplete="current-password"
-    >
-    <input v-model="newPassword" class="inline-input" type="password" placeholder="New password"
-           autocomplete="new-password"
-    >
-    <input v-model="confirmPassword" class="inline-input" type="password" placeholder="Confirm new password"
-           autocomplete="new-password"
-    >
+    <label class="inline-field">
+      <span class="inline-label">Current password</span>
+      <input v-model="currentPassword" class="inline-input" type="password" autocomplete="current-password">
+    </label>
+    <label class="inline-field">
+      <span class="inline-label">New password</span>
+      <input v-model="newPassword" class="inline-input" type="password" autocomplete="new-password">
+    </label>
+    <label class="inline-field">
+      <span class="inline-label">Confirm new password</span>
+      <input v-model="confirmPassword" class="inline-input" type="password" autocomplete="new-password">
+    </label>
     <p v-if="passwordError" class="inline-error">{{ passwordError }}</p>
     <div class="inline-actions">
       <button class="inline-cancel" @click="cancelChangePassword">Cancel</button>
@@ -49,8 +53,13 @@ import { authClient } from '~/lib/auth-client'
 
 // Change-email and change-password rows for email/password accounts.
 // Emits `toast` with a success message for the settings page to show.
-const props = withDefaults(defineProps<{ currentEmail?: string }>(), {
+const props = withDefaults(defineProps<{
+  currentEmail?: string
+  // Until the session is confirmed: the forms can't be opened.
+  disabled?: boolean
+}>(), {
   currentEmail: '',
+  disabled: false,
 })
 const emit = defineEmits<{ toast: [message: string] }>()
 
@@ -186,6 +195,11 @@ async function submitChangePassword() {
   border: none;
   padding: 0;
   cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 }
 
 .inline-form {
@@ -195,6 +209,18 @@ async function submitChangePassword() {
   flex-direction: column;
   gap: 8px;
   background: var(--color-bg);
+}
+
+.inline-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inline-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text);
 }
 
 .inline-input {

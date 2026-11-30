@@ -41,15 +41,21 @@
     <section class="detail-section">
       <h2 class="detail-heading">Upcoming events</h2>
       <ul v-if="events.length" class="events-list">
-        <li v-for="(evt, i) in events" :key="`${evt.date}-${i}`" class="event-row">
-          <div class="event-date-badge">
-            <span class="event-month">{{ formatEventMonth(evt.date) }}</span>
-            <span class="event-day">{{ formatEventDay(evt.date) }}</span>
-          </div>
-          <div class="event-info">
-            <span class="event-title">{{ evt.title }}</span>
-            <span class="event-meta">{{ evt.time }}<template v-if="evt.age"> · {{ evt.age }}</template></span>
-          </div>
+        <li v-for="(evt, i) in events" :key="`${evt.date}-${i}`">
+          <!-- Each event links to its page on the TPL site, when it has one -->
+          <component :is="evt.url ? 'a' : 'div'" class="event-row"
+                     v-bind="evt.url ? { href: evt.url, target: '_blank', rel: 'noopener' } : {}"
+                     @click="evt.url && trackEventLinkTapped(evt.title)"
+          >
+            <div class="event-date-badge">
+              <span class="event-month">{{ formatEventMonth(evt.date) }}</span>
+              <span class="event-day">{{ formatEventDay(evt.date) }}</span>
+            </div>
+            <div class="event-info">
+              <span class="event-title">{{ evt.title }}<IconExternal v-if="evt.url" class="event-link-icon" aria-hidden="true" /><span v-if="evt.url" class="sr-only"> (opens another site)</span></span>
+              <span class="event-meta">{{ evt.time }}<template v-if="evt.age"> · {{ evt.age }}</template></span>
+            </div>
+          </component>
         </li>
       </ul>
       <p v-else-if="!eventsPending" class="events-empty">No events today or tomorrow.</p>
@@ -99,11 +105,12 @@
 <script setup lang="ts">
 import type { Branch } from '@tpl-passport/shared'
 import branchHours from '#data/branch-hours.json'
-import branchHistoryData from '#data/branch-history.json'
+import { loadBranchHistory, loadedBranchHistory } from '~/lib/branchHistory'
 import { usePassportStore } from '~/stores/passport'
 import { physicalBranches, haversineKm, formatDist } from '~/composables/useRegion'
 import { compassPoints } from '~/composables/useBadges'
 import { formatAudiences, formatEventTime } from '~/composables/useEvents'
+import { eventUrl } from '~/lib/exploreEvents'
 import IconExternal from './icons/IconExternal.vue'
 import IconParking from './icons/IconParking.vue'
 import IconTelephone from './icons/IconTelephone.vue'
@@ -123,13 +130,18 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ 'open-branch': [branch: Branch] }>()
 
 interface BranchEvent {
+  EventID?: string
   Title?: string
   StartDateLocal?: string
   StartTime?: string
   Audiences?: string
 }
 const hoursByBranch: Record<string, Record<string, string> | undefined> = branchHours
-const historyByBranch: Record<string, { year: string, detail: string }[] | undefined> = branchHistoryData
+const historyByBranch = shallowRef(loadedBranchHistory())
+if (!historyByBranch.value) {
+  // The section stays hidden if it can't load (offline); there's nothing to report.
+  loadBranchHistory().then((history) => { historyByBranch.value = history }, () => {})
+}
 const passport = usePassportStore()
 const { $posthog } = useNuxtApp()
 
@@ -141,6 +153,10 @@ onMounted(() => {
     source: props.source,
   })
 })
+
+function trackEventLinkTapped(title: string) {
+  $posthog?.capture('branch_event_link_tapped', { branch_code: props.branch.BranchCode, title })
+}
 
 function trackTplLinkTapped() {
   $posthog?.capture('tpl_link_tapped', { branch_code: props.branch.BranchCode })
@@ -195,6 +211,7 @@ const events = computed(() =>
     date: e.StartDateLocal ?? '',
     time: formatEventTime(e.StartTime),
     age: formatAudiences(e.Audiences),
+    url: eventUrl(e.EventID),
   }))
 )
 
@@ -211,7 +228,7 @@ const pastVisitsHere = computed(() =>
 
 // Branch history
 const branchHistoryEntries = computed(() =>
-  historyByBranch[props.branch.BranchCode] ?? []
+  historyByBranch.value?.[props.branch.BranchCode] ?? []
 )
 
 const COMPASS_DIR_LABELS: Record<string, string> = { n: 'North', e: 'East', s: 'South', w: 'West' }
@@ -364,6 +381,34 @@ const nearbyBranches = computed(() => {
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+a.event-row:active .event-title {
+  color: var(--tpl-blue);
+}
+
+/* Read out, not shown */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* After the title, kept with its last word */
+.event-link-icon {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 5px;
+  vertical-align: -1px;
+  color: var(--color-text-muted);
 }
 
 .event-date-badge {

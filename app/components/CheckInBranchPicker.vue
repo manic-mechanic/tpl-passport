@@ -27,6 +27,7 @@
 </template>
 
 <script setup lang="ts">
+import { branchSearchMatcher } from '~/lib/branchSearch'
 import { sortedBranches } from '~/composables/useRegion'
 
 const emit = defineEmits<{
@@ -38,7 +39,7 @@ const query = ref('')
 
 const filteredBranches = computed(() => {
   const q = query.value.toLowerCase().trim()
-  return q ? sortedBranches.filter(b => b.BranchName.toLowerCase().includes(q)) : sortedBranches
+  return q ? sortedBranches.filter(branchSearchMatcher(q, { withAddress: false })) : sortedBranches
 })
 </script>
 
@@ -89,11 +90,10 @@ const filteredBranches = computed(() => {
 }
 
 .picker-list {
+  /* No inner scroll box: the page scrolls, so the list is never cut off */
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   overflow: hidden;
-  max-height: 240px;
-  overflow-y: auto;
 }
 
 .picker-row {
