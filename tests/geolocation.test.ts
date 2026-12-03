@@ -171,6 +171,13 @@ describe('locationSettingsHint', () => {
     expect(locationSettingsHint('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', true)).toContain('Safari')
   })
 
+  it('names the browser in use on iPhone when it is not Safari', () => {
+    const chrome = 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/142.0.7444.77 Mobile/15E148 Safari/604.1'
+    expect(locationSettingsHint(chrome)).toBe('Turn it on in Settings › Apps › Chrome › Location.')
+    expect(locationSettingsHint('Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) FxiOS/145.0 Mobile/15E148 Safari/605.1.15')).toContain('› Firefox ›')
+    expect(locationSettingsHint('Mozilla/5.0 (iPad; CPU OS 26_1 like Mac OS X) EdgiOS/142.0 Mobile/15E148 Safari/605.1.15')).toContain('› Edge ›')
+  })
+
   it('points everyone else at site settings', () => {
     expect(locationSettingsHint('Mozilla/5.0 (Linux; Android 15)')).toContain('site settings')
     expect(locationSettingsHint('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')).toContain('site settings')

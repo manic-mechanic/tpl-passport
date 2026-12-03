@@ -137,10 +137,22 @@ export async function locationAccess(): Promise<LocationAccess> {
   return wasAllowed() ? 'granted' : 'unknown'
 }
 
+// Other browsers on iPhone and iPad have their own entry in iOS Settings,
+// so name the one in use rather than always Safari.
+const IOS_BROWSERS: [RegExp, string][] = [
+  [/CriOS\//, 'Chrome'],
+  [/FxiOS\//, 'Firefox'],
+  [/EdgiOS\//, 'Edge'],
+  [/OPiOS\/|OPT\//, 'Opera'],
+  [/DuckDuckGo\//, 'DuckDuckGo'],
+  [/Brave\//, 'Brave'],
+]
+
 // Where to turn location back on, for the "denied" message.
 export function locationSettingsHint(userAgent: string, isTouchMac = false): string {
   if (/iPhone|iPad|iPod/.test(userAgent) || isTouchMac) {
-    return 'Turn it on in Settings › Apps › Safari › Location.'
+    const app = IOS_BROWSERS.find(([re]) => re.test(userAgent))?.[1] ?? 'Safari'
+    return `Turn it on in Settings › Apps › ${app} › Location.`
   }
   return "Allow it in your browser's site settings."
 }
