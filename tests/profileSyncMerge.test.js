@@ -44,17 +44,33 @@ describe('reconcileProfile', () => {
     })
   })
 
-  it('keeps and pushes a local edit that never reached the server', () => {
+  it('keeps and pushes a local edit that never reached this account', () => {
     const result = reconcileProfile(
-      { name: 'Edited Name', homeBranch: 'AG', profilePending: true },
+      { name: 'Edited Name', homeBranch: 'AG', profilePendingFor: 'a@example.com' },
       { name: 'Server Name', homeBranch: 'HP' },
-      'Fallback'
+      'Fallback',
+      'a@example.com'
     )
 
     expect(result).toEqual({
       nextName: 'Edited Name',
       nextHomeBranch: 'AG',
       shouldPush: true,
+    })
+  })
+
+  it('ignores a pending edit made under another account', () => {
+    const result = reconcileProfile(
+      { name: 'Edited Name', homeBranch: 'AG', profilePendingFor: 'a@example.com' },
+      { name: 'Server Name', homeBranch: 'HP' },
+      'Fallback',
+      'b@example.com'
+    )
+
+    expect(result).toEqual({
+      nextName: 'Server Name',
+      nextHomeBranch: 'HP',
+      shouldPush: false,
     })
   })
 })

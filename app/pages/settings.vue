@@ -309,9 +309,16 @@ async function saveProfile() {
       return
     }
     const result = await pushProfile({ name: profileName.value, homeBranch: profileHomeBranch.value || null })
-    // Until the server has it, this edit wins over the server's profile at
-    // the next sync, so signing back in doesn't replace it.
-    passport.profile.profilePending = !result.ok
+    // Saved before the session check answered, by someone who turns out to
+    // be signed out: the profile only lives on this device.
+    if (!result.ok && result.reason === 'unauthorized' && !isSignedIn.value) {
+      $posthog?.capture('profile_updated')
+      showToast('Profile saved on this device.')
+      return
+    }
+    // Until this account has it, this edit wins over the account's profile
+    // at the next sync, so signing back in doesn't replace it.
+    passport.profile.profilePendingFor = result.ok ? undefined : account.value?.email
     if (!result.ok) {
       // Saved on this device and sent at the next sync; the editor stays open
       // so Save can be tried again now.

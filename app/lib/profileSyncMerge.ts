@@ -3,17 +3,19 @@ import type { SyncedProfile } from '~/types/passport'
 interface InputProfile {
   name: string
   homeBranch: string
-  profilePending?: boolean
+  profilePendingFor?: string
 }
 
 // The server's profile wins, except over an edit on this device that never
-// reached it (profilePending): that edit is kept and pushed.
+// reached this account (profilePendingFor): that edit is kept and pushed.
+// An edit made under another account never is.
 export function reconcileProfile(
   localProfile: InputProfile,
   serverProfile: SyncedProfile | null,
   fallbackName = '',
+  accountEmail?: string,
 ) {
-  if (localProfile.profilePending) {
+  if (accountEmail && localProfile.profilePendingFor === accountEmail) {
     return {
       nextName: localProfile.name,
       nextHomeBranch: localProfile.homeBranch || '',

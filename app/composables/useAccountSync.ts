@@ -75,13 +75,15 @@ async function flushToServer(): Promise<FlushResult> {
   return { ok: false, reason: stoppedAt ?? 'failed' }
 }
 
-// Send this device's name and home branch to the server. Clears
-// profilePending once the server has them; sets it if they didn't get there.
+// Send this device's name and home branch to the server, and clear
+// profilePendingFor once the server has them. A failure leaves the flag as
+// it was: only an edit the user made (Settings, sign-up) sets it, so a
+// failed background push never makes the device's copy win later.
 async function pushLocalProfile(): Promise<boolean> {
   const passport = usePassportStore()
   const { name, homeBranch } = passport.profile
   const result = await pushProfile({ name, homeBranch: homeBranch || null })
-  passport.profile.profilePending = !result.ok
+  if (result.ok) passport.profile.profilePendingFor = undefined
   return result.ok
 }
 
@@ -102,11 +104,17 @@ async function syncAccountData(fallbackName: string) {
 
   // user_profile is the source of truth for name + homeBranch.
   const serverProfile = await fetchProfile()
+  const accountEmail = useAccount().value?.email
   const { nextName, nextHomeBranch, shouldPush } = reconcileProfile(
     passport.profile,
     serverProfile,
     fallbackName,
+    accountEmail,
   )
+  // An edit pending for another account is dropped, not sent to this one.
+  if (passport.profile.profilePendingFor && passport.profile.profilePendingFor !== accountEmail) {
+    passport.profile.profilePendingFor = undefined
+  }
   passport.profile.name = nextName
   passport.profile.homeBranch = nextHomeBranch
   if (shouldPush) await pushLocalProfile()
@@ -141,7 +149,7 @@ export async function signOutAndClear(): Promise<SignOutResult> {
   if (!flushed.ok) {
     return { ok: false, reason: SIGN_OUT_BLOCKED[flushed.reason] }
   }
-  if (passport.profile.profilePending && !(await pushLocalProfile())) {
+  if (passport.profile.profilePendingFor && !(await pushLocalProfile())) {
     return { ok: false, reason: SIGN_OUT_BLOCKED.profile }
   }
 

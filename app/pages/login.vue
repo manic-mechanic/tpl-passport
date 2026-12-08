@@ -140,7 +140,9 @@ async function submitEmail() {
       signedIn.value = true
       account.value = { email: signUpData.user.email, isGoogle: false }
       if (!passport.profile.name && name.value) passport.profile.name = name.value
-      await pushProfile({ name: name.value, homeBranch: null })
+      // If this doesn't reach the new account, the sync below retries it.
+      const pushed = await pushProfile({ name: name.value, homeBranch: null })
+      if (!pushed.ok) passport.profile.profilePendingFor = signUpData.user.email
       // Upload anything recorded before the account existed.
       await syncAccount(name.value)
       Sentry.setUser({ id: signUpData.user.id })
