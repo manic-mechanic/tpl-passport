@@ -54,7 +54,7 @@ interface StoredAuthState {
 }
 
 export function restoreAuthState() {
-  let stored: StoredAuthState | null = null
+  let stored: StoredAuthState | null
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     stored = raw ? JSON.parse(raw) as StoredAuthState : null
