@@ -12,7 +12,7 @@ describe('reconcileProfile', () => {
     expect(result).toEqual({
       nextName: 'Server Name',
       nextHomeBranch: 'HP',
-      shouldPushHomeBranch: false,
+      shouldPush: false,
     })
   })
 
@@ -26,7 +26,7 @@ describe('reconcileProfile', () => {
     expect(result).toEqual({
       nextName: 'OAuth Name',
       nextHomeBranch: 'AG',
-      shouldPushHomeBranch: true,
+      shouldPush: true,
     })
   })
 
@@ -40,7 +40,21 @@ describe('reconcileProfile', () => {
     expect(result).toEqual({
       nextName: 'Local Name',
       nextHomeBranch: '',
-      shouldPushHomeBranch: false,
+      shouldPush: false,
+    })
+  })
+
+  it('keeps and pushes a local edit that never reached the server', () => {
+    const result = reconcileProfile(
+      { name: 'Edited Name', homeBranch: 'AG', profilePending: true },
+      { name: 'Server Name', homeBranch: 'HP' },
+      'Fallback'
+    )
+
+    expect(result).toEqual({
+      nextName: 'Edited Name',
+      nextHomeBranch: 'AG',
+      shouldPush: true,
     })
   })
 })

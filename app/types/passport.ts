@@ -10,6 +10,9 @@ export interface PassportCheckIn extends CheckIn {
 
 export interface PassportProfile extends Profile {
   favouriteBook: string
+  // Signed in, a name or home branch saved on this device didn't reach the
+  // server. It wins over the server's profile when syncing (see profileSyncMerge).
+  profilePending?: boolean
 }
 
 export interface PassportPersistedState {

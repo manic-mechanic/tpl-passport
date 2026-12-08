@@ -309,8 +309,12 @@ async function saveProfile() {
       return
     }
     const result = await pushProfile({ name: profileName.value, homeBranch: profileHomeBranch.value || null })
+    // Until the server has it, this edit wins over the server's profile at
+    // the next sync, so signing back in doesn't replace it.
+    passport.profile.profilePending = !result.ok
     if (!result.ok) {
-      // Saved on this device; the editor stays open so Save can be tried again.
+      // Saved on this device and sent at the next sync; the editor stays open
+      // so Save can be tried again now.
       showToast(result.reason === 'unauthorized'
         ? 'Your session has expired. Sign in again to save your profile to your account.'
         : "Couldn't save your profile to your account. Check your connection and try again.", 'error')

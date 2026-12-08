@@ -13,6 +13,7 @@ type FakeAuth = {
   // The session check still says signed in, but profile saves get a 401.
   profileSessionExpired: boolean
   profilePuts: number
+  profileName: string
 }
 
 async function fakeAuthServer(page: Page, initial: Partial<FakeAuth> = {}): Promise<FakeAuth> {
@@ -24,6 +25,7 @@ async function fakeAuthServer(page: Page, initial: Partial<FakeAuth> = {}): Prom
     failSignOut: false,
     profileSessionExpired: false,
     profilePuts: 0,
+    profileName: 'Reader',
     ...initial,
   }
   const user = { id: 'u1', email: 'reader@example.com', name: 'Reader' }
@@ -45,9 +47,10 @@ async function fakeAuthServer(page: Page, initial: Partial<FakeAuth> = {}): Prom
     if (p === '/api/profile' && req.method() === 'PUT') {
       state.profilePuts += 1
       if (!state.signedIn || state.profileSessionExpired) return json({ message: 'unauthorized' }, 401)
+      state.profileName = req.postDataJSON().name
       return json({ ok: true })
     }
-    if (p === '/api/profile') return json({ name: 'Reader', home_branch: null })
+    if (p === '/api/profile') return json({ name: state.profileName, home_branch: null })
     if (!state.signedIn && p.startsWith('/api/')) return json({ message: 'unauthorized' }, 401)
     if (p === '/api/checkins' && req.method() === 'GET') {
       if (state.failCheckinsFetch) return json({ message: 'down' }, 503)
@@ -171,4 +174,19 @@ test('signed out, saving the profile keeps it on this device without calling the
 
   await expect(page.getByText('Profile saved on this device.')).toBeVisible()
   expect(server.profilePuts).toBe(0)
+})
+
+test('a profile edit that never reached the server is sent, not replaced, once the session is back', async ({ page }) => {
+  const server = await fakeAuthServer(page, { signedIn: true, profileSessionExpired: true })
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Edit profile' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Renamed')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Your session has expired. Sign in again')).toBeVisible()
+
+  server.profileSessionExpired = false
+  await page.reload()
+
+  await expect.poll(() => server.profileName).toBe('Renamed')
+  await expect(page.getByText('Renamed')).toBeVisible()
 })
