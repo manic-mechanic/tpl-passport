@@ -44,7 +44,7 @@ Branch, hours and route data is static JSON in `packages/shared/data/`, sourced 
 
 ## Environments
 
-Production is [www.librarypassport.ca](https://www.librarypassport.ca), deployed from `main`. Every PR gets a Vercel preview.
+Production is [www.librarypassport.ca](https://www.librarypassport.ca), deployed from `main`. PRs merge into `dev`, which deploys to [dev.librarypassport.ca](https://dev.librarypassport.ca) (behind Vercel sign-in), and every PR gets its own Vercel preview. A release is one `dev` → `main` PR; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Configuration is in `.env.example`. `NUXT_PUBLIC_IS_DEV` turns on the dev-only UI (demo mode, location-check bypass toggle, QR scanner); `NUXT_PUBLIC_BYPASS_GEOFENCE` only takes effect when it's on.
 
@@ -59,4 +59,4 @@ Configuration is in `.env.example`. `NUXT_PUBLIC_IS_DEV` turns on the dev-only U
 - `npm run build` — build for production
 - `npx nuxi typecheck` — type-check the app and server
 
-CI runs lint, typecheck, unit tests, a production build and the Playwright suite on every PR and on `main`.
+CI runs lint, typecheck, unit tests, a production build and the Playwright suite on every PR and on pushes to `dev` and `main`.

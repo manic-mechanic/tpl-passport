@@ -10,6 +10,10 @@ type FakeAuth = {
   uploads: number
   failCheckinsFetch: boolean
   failSignOut: boolean
+  // The session check still says signed in, but profile saves get a 401.
+  profileSessionExpired: boolean
+  profilePuts: number
+  profileName: string
 }
 
 async function fakeAuthServer(page: Page, initial: Partial<FakeAuth> = {}): Promise<FakeAuth> {
@@ -19,6 +23,9 @@ async function fakeAuthServer(page: Page, initial: Partial<FakeAuth> = {}): Prom
     uploads: 0,
     failCheckinsFetch: false,
     failSignOut: false,
+    profileSessionExpired: false,
+    profilePuts: 0,
+    profileName: 'Reader',
     ...initial,
   }
   const user = { id: 'u1', email: 'reader@example.com', name: 'Reader' }
@@ -37,7 +44,13 @@ async function fakeAuthServer(page: Page, initial: Partial<FakeAuth> = {}): Prom
       return json({ success: true })
     }
     if (p.endsWith('/list-accounts')) return json([{ provider: 'credential' }])
-    if (p === '/api/profile') return json({ name: 'Reader', home_branch: null })
+    if (p === '/api/profile' && req.method() === 'PUT') {
+      state.profilePuts += 1
+      if (!state.signedIn || state.profileSessionExpired) return json({ message: 'unauthorized' }, 401)
+      state.profileName = req.postDataJSON().name
+      return json({ ok: true })
+    }
+    if (p === '/api/profile') return json({ name: state.profileName, home_branch: null })
     if (!state.signedIn && p.startsWith('/api/')) return json({ message: 'unauthorized' }, 401)
     if (p === '/api/checkins' && req.method() === 'GET') {
       if (state.failCheckinsFetch) return json({ message: 'down' }, 503)
@@ -138,4 +151,42 @@ test('sign-out syncs, then clears this device', async ({ page }) => {
   expect(server.signedIn).toBe(false)
   expect([...server.checkIns.values()].map(c => c.note)).toEqual(['synced then cleared'])
   expect(await localCheckInCount(page)).toBe(0)
+})
+
+test('saving the profile with an expired session asks the user to sign in again', async ({ page }) => {
+  const server = await fakeAuthServer(page, { signedIn: true, profileSessionExpired: true })
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Edit profile' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Renamed')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+
+  await expect(page.getByText('Your session has expired. Sign in again')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible()
+  expect(server.profilePuts).toBe(1)
+})
+
+test('signed out, saving the profile keeps it on this device without calling the server', async ({ page }) => {
+  const server = await fakeAuthServer(page)
+  await page.goto('/settings')
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
+  await page.getByLabel('Name', { exact: true }).fill('Local reader')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+
+  await expect(page.getByText('Profile saved on this device.')).toBeVisible()
+  expect(server.profilePuts).toBe(0)
+})
+
+test('a profile edit that never reached the server is sent, not replaced, once the session is back', async ({ page }) => {
+  const server = await fakeAuthServer(page, { signedIn: true, profileSessionExpired: true })
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Edit profile' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Renamed')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Your session has expired. Sign in again')).toBeVisible()
+
+  server.profileSessionExpired = false
+  await page.reload()
+
+  await expect.poll(() => server.profileName).toBe('Renamed')
+  await expect(page.getByText('Renamed')).toBeVisible()
 })

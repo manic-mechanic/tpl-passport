@@ -1,6 +1,9 @@
 import type { PostHog } from 'posthog-js'
 import { analyticsEnabled } from '~/lib/analyticsEnabled'
+import { INTERNAL_PERSON_PROPERTY, isInternalEmail, parseEmailHashes } from '~/lib/internalUser'
 import { ensureArms, homeStage, isPassportMade } from '~/lib/onboarding'
+import { POSTHOG_PROXY_PATH, POSTHOG_UI_HOST } from '~/lib/posthogProxy'
+import { useAccount } from '~/composables/useAuthState'
 
 // What the app calls on $posthog. Kept to these so the SDK can load after
 // first render: posthog-js is the largest library in the app (~170 KB min).
@@ -12,7 +15,7 @@ export interface Analytics {
 }
 
 export default defineNuxtPlugin(() => {
-  const { public: { isDev, vercelEnv, posthogKey, posthogHost } } = useRuntimeConfig()
+  const { public: { appVersion, isDev, vercelEnv, posthogKey, internalEmailHashes } } = useRuntimeConfig()
   const passport = usePassportStore()
 
   // Onboarding test arms (lib/onboarding): picked on a first visit, before
@@ -63,17 +66,33 @@ export default defineNuxtPlugin(() => {
     analytics.capture('$pageview', { path: to.fullPath })
   })
 
+  // Signed in as the project owner (see lib/internalUser.ts): mark this
+  // device's person as internal, so the test-account filter leaves it out.
+  const internalHashes = parseEmailHashes(String(internalEmailHashes ?? ''))
+  if (internalHashes.size > 0) {
+    const account = useAccount()
+    watch(() => account.value?.email, async (email) => {
+      if (email && await isInternalEmail(email, internalHashes)) {
+        run(posthog => posthog.setPersonProperties({ [INTERNAL_PERSON_PROPERTY]: true }))
+      }
+    }, { immediate: true })
+  }
+
   onNuxtReady(async () => {
     try {
       const { default: posthog } = await import('posthog-js')
       posthog.init(posthogKey, {
-        api_host: posthogHost,
+        // Through our own domain, past content blockers (lib/posthogProxy.ts).
+        api_host: POSTHOG_PROXY_PATH,
+        ui_host: POSTHOG_UI_HOST,
         capture_pageview: false,  // fired manually via router for SPA
         capture_pageleave: true,
         session_recording: {
           maskAllInputs: true,
         },
       })
+      // Sent with every event, so a metric change can be traced to a release.
+      posthog.register({ app_version: appVersion })
       if (anonymousId) {
         posthog.identify(anonymousId)
       }
