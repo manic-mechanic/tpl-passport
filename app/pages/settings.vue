@@ -201,7 +201,7 @@ import { useInstallPrompt } from '~/composables/useInstallPrompt'
 import IconExternal from '~/components/icons/IconExternal.vue'
 import IconGoogle from '~/components/icons/IconGoogle.vue'
 import { signOutAndClear } from '~/composables/useAccountSync'
-import { useAccount, useAuthKnown, useAuthSettled, useSignedIn } from '~/composables/useAuthState'
+import { canSyncToServer, useAccount, useAuthKnown, useAuthSettled, useSignedIn } from '~/composables/useAuthState'
 
 const { $posthog } = useNuxtApp()
 const passport = usePassportStore()
@@ -291,9 +291,10 @@ const profileSaving = ref(false)
 
 function showToast(text: string, kind: ToastKind = 'success') {
   inlineToast.value = { text, kind }
+  // Errors tell the user what to do next, so they stay up long enough to read.
   window.setTimeout(() => {
     if (inlineToast.value.text === text) inlineToast.value = { text: '', kind: 'success' }
-  }, 2400)
+  }, kind === 'error' ? 6000 : 2400)
 }
 
 async function saveProfile() {
@@ -301,7 +302,20 @@ async function saveProfile() {
   try {
     passport.profile.name = profileName.value
     passport.profile.homeBranch = profileHomeBranch.value
-    await pushProfile({ name: profileName.value, homeBranch: profileHomeBranch.value || null })
+    // Signed out, the profile only lives on this device.
+    if (!canSyncToServer()) {
+      $posthog?.capture('profile_updated')
+      showToast('Profile saved on this device.')
+      return
+    }
+    const result = await pushProfile({ name: profileName.value, homeBranch: profileHomeBranch.value || null })
+    if (!result.ok) {
+      // Saved on this device; the editor stays open so Save can be tried again.
+      showToast(result.reason === 'unauthorized'
+        ? 'Your session has expired. Sign in again to save your profile to your account.'
+        : "Couldn't save your profile to your account. Check your connection and try again.", 'error')
+      return
+    }
     $posthog?.capture('profile_updated')
     profileEditing.value = false
     showToast('Profile updated.')
