@@ -70,6 +70,18 @@ export async function pushProfile({ name, homeBranch }: { name: string; homeBran
   }
 }
 
+// For callers that have just confirmed the session (sign-up, the sync after
+// sign-in): there a 401 points to a bug, such as the session cookie not being
+// sent, so it is reported after all.
+export function reportUnexpected401(area: 'sync' | 'auth') {
+  reportError(new Error('pushProfile failed: HTTP 401'), {
+    area,
+    operation: 'push_profile',
+    status: 401,
+    endpoint: '/api/profile',
+  })
+}
+
 export function useProfileSync() {
   return { fetchProfile, pushProfile }
 }

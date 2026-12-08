@@ -5,7 +5,7 @@
 import * as Sentry from '@sentry/nuxt'
 import { usePassportStore } from '~/stores/passport'
 import { fetchCheckIns, pushCheckIn } from '~/composables/useCheckInSync'
-import { fetchProfile, pushProfile } from '~/composables/useProfileSync'
+import { fetchProfile, pushProfile, reportUnexpected401, type PushProfileResult } from '~/composables/useProfileSync'
 import { clearPhotos, getPhotoBlob, movePhoto } from '~/composables/usePhotoStore'
 import { authClient } from '~/lib/auth-client'
 import type { UploadFailure } from '~/lib/checkInPhoto'
@@ -79,12 +79,12 @@ async function flushToServer(): Promise<FlushResult> {
 // profilePendingFor once the server has them. A failure leaves the flag as
 // it was: only an edit the user made (Settings, sign-up) sets it, so a
 // failed background push never makes the device's copy win later.
-async function pushLocalProfile(): Promise<boolean> {
+async function pushLocalProfile(): Promise<PushProfileResult> {
   const passport = usePassportStore()
   const { name, homeBranch } = passport.profile
   const result = await pushProfile({ name, homeBranch: homeBranch || null })
   if (result.ok) passport.profile.profilePendingFor = undefined
-  return result.ok
+  return result
 }
 
 // Pull the server profile and check-ins into the local store and push up
@@ -117,7 +117,11 @@ async function syncAccountData(fallbackName: string) {
   }
   passport.profile.name = nextName
   passport.profile.homeBranch = nextHomeBranch
-  if (shouldPush) await pushLocalProfile()
+  if (shouldPush) {
+    const pushed = await pushLocalProfile()
+    // The session was just confirmed, so a 401 here is a bug, not an expiry.
+    if (!pushed.ok && pushed.reason === 'unauthorized') reportUnexpected401('sync')
+  }
 
   try {
     await flushToServer()
@@ -149,7 +153,7 @@ export async function signOutAndClear(): Promise<SignOutResult> {
   if (!flushed.ok) {
     return { ok: false, reason: SIGN_OUT_BLOCKED[flushed.reason] }
   }
-  if (passport.profile.profilePendingFor && !(await pushLocalProfile())) {
+  if (passport.profile.profilePendingFor && !(await pushLocalProfile()).ok) {
     return { ok: false, reason: SIGN_OUT_BLOCKED.profile }
   }
 

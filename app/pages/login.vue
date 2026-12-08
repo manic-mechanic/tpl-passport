@@ -86,7 +86,7 @@ import * as Sentry from '@sentry/nuxt'
 import IconGoogle from '~/components/icons/IconGoogle.vue'
 import { authClient } from '~/lib/auth-client'
 import { usePassportStore } from '~/stores/passport'
-import { pushProfile } from '~/composables/useProfileSync'
+import { pushProfile, reportUnexpected401 } from '~/composables/useProfileSync'
 import { reportError } from '~/lib/reportError'
 import { syncAccount } from '~/composables/useAccountSync'
 import { useAccount, useSignedIn } from '~/composables/useAuthState'
@@ -143,6 +143,7 @@ async function submitEmail() {
       // If this doesn't reach the new account, the sync below retries it.
       const pushed = await pushProfile({ name: name.value, homeBranch: null })
       if (!pushed.ok) passport.profile.profilePendingFor = signUpData.user.email
+      if (!pushed.ok && pushed.reason === 'unauthorized') reportUnexpected401('auth')
       // Upload anything recorded before the account existed.
       await syncAccount(name.value)
       Sentry.setUser({ id: signUpData.user.id })
