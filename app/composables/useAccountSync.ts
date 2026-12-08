@@ -75,6 +75,18 @@ async function flushToServer(): Promise<FlushResult> {
   return { ok: false, reason: stoppedAt ?? 'failed' }
 }
 
+// Send this device's name and home branch to the server, and clear
+// profilePendingFor once the server has them. A failure leaves the flag as
+// it was: only an edit the user made (Settings, sign-up) sets it, so a
+// failed background push never makes the device's copy win later.
+async function pushLocalProfile(): Promise<boolean> {
+  const passport = usePassportStore()
+  const { name, homeBranch } = passport.profile
+  const result = await pushProfile({ name, homeBranch: homeBranch || null })
+  if (result.ok) passport.profile.profilePendingFor = undefined
+  return result.ok
+}
+
 // Pull the server profile and check-ins into the local store and push up
 // anything that only exists locally. Best-effort: failures are reported, not thrown.
 export async function syncAccount(fallbackName = '') {
@@ -92,16 +104,20 @@ async function syncAccountData(fallbackName: string) {
 
   // user_profile is the source of truth for name + homeBranch.
   const serverProfile = await fetchProfile()
-  const { nextName, nextHomeBranch, shouldPushHomeBranch } = reconcileProfile(
+  const accountEmail = useAccount().value?.email
+  const { nextName, nextHomeBranch, shouldPush } = reconcileProfile(
     passport.profile,
     serverProfile,
     fallbackName,
+    accountEmail,
   )
+  // An edit pending for another account is dropped, not sent to this one.
+  if (passport.profile.profilePendingFor && passport.profile.profilePendingFor !== accountEmail) {
+    passport.profile.profilePendingFor = undefined
+  }
   passport.profile.name = nextName
   passport.profile.homeBranch = nextHomeBranch
-  if (shouldPushHomeBranch) {
-    await pushProfile({ name: passport.profile.name, homeBranch: passport.profile.homeBranch })
-  }
+  if (shouldPush) await pushLocalProfile()
 
   try {
     await flushToServer()
@@ -118,6 +134,7 @@ const SIGN_OUT_BLOCKED = {
   rate_limited: 'Your photos are still uploading. Try signing out again in a minute.',
   quota: "Your account's photo storage is full, so some photos on this device can't be saved. Signing out now would lose them.",
   failed: "Some check-ins or photos haven't synced yet. Check your connection and try again.",
+  profile: "Your profile changes haven't synced yet. Check your connection and try again.",
 } as const
 
 // Sign out and wipe this device's copy of the account's data so it can't be
@@ -131,6 +148,9 @@ export async function signOutAndClear(): Promise<SignOutResult> {
   const flushed = await flushToServer()
   if (!flushed.ok) {
     return { ok: false, reason: SIGN_OUT_BLOCKED[flushed.reason] }
+  }
+  if (passport.profile.profilePendingFor && !(await pushLocalProfile())) {
+    return { ok: false, reason: SIGN_OUT_BLOCKED.profile }
   }
 
   const { error } = await authClient.signOut()
