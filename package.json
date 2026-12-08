@@ -36,7 +36,7 @@
     "vue-router": "^5.6.1"
   },
   "devDependencies": {
-    "@eslint/js": "^9.38.0",
+    "@eslint/js": "^10.0.1",
     "@pinia/testing": "^2.0.2",
     "@playwright/test": "^1.65.2",
     "@types/node": "^24.19.4",
