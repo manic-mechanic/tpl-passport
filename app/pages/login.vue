@@ -119,7 +119,9 @@ async function submitEmail() {
       const { data, error: err } = await authClient.signIn.email({
         email: email.value,
         password: password.value,
-        callbackURL: '/',
+        // No callbackURL: with one, better-auth's client sets window.location
+        // as soon as sign-in succeeds, which aborts the sync below mid-flight.
+        // navigateTo('/') runs once the sync is done.
       })
       if (err) { error.value = err.message || 'Sign-in failed. Please try again.'; return }
       signedIn.value = true
