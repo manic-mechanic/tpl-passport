@@ -37,7 +37,11 @@ export async function fetchProfile(): Promise<SyncedProfile | null> {
   }
 }
 
-export async function pushProfile({ name, homeBranch }: { name: string; homeBranch: string | null }): Promise<void> {
+// unauthorized: the server has no session for this device (signed out, or
+// the session expired). Not reported: the caller tells the user instead.
+export type PushProfileResult = { ok: true } | { ok: false, reason: 'unauthorized' | 'failed' }
+
+export async function pushProfile({ name, homeBranch }: { name: string; homeBranch: string | null }): Promise<PushProfileResult> {
   try {
     const res = await fetch(`${getAuthBase()}/api/profile`, {
       method: 'PUT',
@@ -45,6 +49,7 @@ export async function pushProfile({ name, homeBranch }: { name: string; homeBran
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, ...(homeBranch != null ? { homeBranch } : {}) }),
     })
+    if (res.status === 401) return { ok: false, reason: 'unauthorized' }
     if (!res.ok) {
       reportError(new Error(`pushProfile failed: HTTP ${res.status}`), {
         area: 'sync',
@@ -52,13 +57,16 @@ export async function pushProfile({ name, homeBranch }: { name: string; homeBran
         status: res.status,
         endpoint: '/api/profile',
       })
+      return { ok: false, reason: 'failed' }
     }
+    return { ok: true }
   } catch (error) {
     reportError(error, {
       area: 'sync',
       operation: 'push_profile',
       endpoint: '/api/profile',
     })
+    return { ok: false, reason: 'failed' }
   }
 }
 

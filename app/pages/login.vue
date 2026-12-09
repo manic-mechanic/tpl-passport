@@ -119,7 +119,9 @@ async function submitEmail() {
       const { data, error: err } = await authClient.signIn.email({
         email: email.value,
         password: password.value,
-        callbackURL: '/',
+        // No callbackURL: with one, better-auth's client sets window.location
+        // as soon as sign-in succeeds, which aborts the sync below mid-flight.
+        // navigateTo('/') runs once the sync is done.
       })
       if (err) { error.value = err.message || 'Sign-in failed. Please try again.'; return }
       signedIn.value = true
@@ -138,7 +140,9 @@ async function submitEmail() {
       signedIn.value = true
       account.value = { email: signUpData.user.email, isGoogle: false }
       if (!passport.profile.name && name.value) passport.profile.name = name.value
-      await pushProfile({ name: name.value, homeBranch: null })
+      // If this doesn't reach the new account, the sync below retries it.
+      const pushed = await pushProfile({ name: name.value, homeBranch: null })
+      if (!pushed.ok) passport.profile.profilePendingFor = signUpData.user.email
       // Upload anything recorded before the account existed.
       await syncAccount(name.value)
       Sentry.setUser({ id: signUpData.user.id })
