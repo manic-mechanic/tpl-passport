@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test'
 
 const useManagedWebServer = process.env.PLAYWRIGHT_SKIP_WEBSERVER !== '1'
 
+const chromiumExecutable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
@@ -27,6 +29,7 @@ export default defineConfig({
       use: {
         browserName: 'chromium',
         ...devices['iPhone 14'],
+        launchOptions: { executablePath: chromiumExecutable },
       },
     },
   ],
