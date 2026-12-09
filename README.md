@@ -53,7 +53,7 @@ Configuration is in `.env.example`. `NUXT_PUBLIC_IS_DEV` turns on the dev-only U
 - `npm run dev` — start local development server
 - `npm test` — run tests once
 - `npm run test:watch` — run tests in watch mode
-- `npm run test:e2e` — run Playwright end-to-end regression tests
+- `npm run test:e2e` — run Playwright end-to-end regression tests. It needs the Chromium build this Playwright version expects (`npx playwright install chromium`). To use another installed Chromium instead, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to its path.
 - `npm run lint` — run ESLint checks
 - `npm run lint:fix` — auto-fix lint issues where possible
 - `npm run build` — build for production

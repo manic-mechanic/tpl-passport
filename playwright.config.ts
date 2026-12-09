@@ -2,6 +2,10 @@ import { defineConfig, devices } from '@playwright/test'
 
 const useManagedWebServer = process.env.PLAYWRIGHT_SKIP_WEBSERVER !== '1'
 
+// A Chromium to use in place of the one this Playwright version downloads.
+// Set where a browser is installed but `npx playwright install` isn't run.
+const chromiumExecutable = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined
+
 export default defineConfig({
   testDir: './tests/e2e',
   fullyParallel: true,
@@ -27,6 +31,7 @@ export default defineConfig({
       use: {
         browserName: 'chromium',
         ...devices['iPhone 14'],
+        launchOptions: { executablePath: chromiumExecutable },
       },
     },
   ],
