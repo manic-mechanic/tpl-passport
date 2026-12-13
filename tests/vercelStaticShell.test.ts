@@ -115,7 +115,7 @@ describe('routePagesToStaticShell', () => {
     const all = await routes()
     const copy = all.findIndex((r: { dest?: string }) => r.dest === '/branch/AB.html')
     const branchPages = all.findIndex((r: { src?: string }) => r.src === '/branch/(?<id>[^/]+)')
-    expect(all[copy]).toEqual({ src: '^/branch/AB/?$', dest: '/branch/AB.html' })
+    expect(all[copy]).toEqual({ src: '^/branch/AB/?$', dest: '/branch/AB.html', caseSensitive: true })
     expect(copy).toBeGreaterThan(all.findIndex((r: { handle?: string }) => r.handle === 'filesystem'))
     expect(copy).toBeLessThan(branchPages)
   })

@@ -30,7 +30,7 @@
 import { access, mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
-type Route = { src?: string, dest?: string, handle?: string, status?: number, headers?: Record<string, string> }
+type Route = { src?: string, dest?: string, handle?: string, status?: number, headers?: Record<string, string>, caseSensitive?: boolean }
 
 const FALLBACK = '/__fallback'
 // The prerendered page; it becomes Home's copy when there are public pages.
@@ -120,7 +120,9 @@ export async function routePagesToStaticShell(opts: {
   )
 
   // Public pages' own copies of the shell, routed ahead of the page routes
-  // that would send them to the shared one.
+  // that would send them to the shared one. Case-sensitive, as the app's
+  // routes are: Vercel matches src case-insensitively by default, which
+  // would give /branch/ab Albion's title while the app shows not-found.
   const pageCopies: Route[] = []
   for (const [path, meta] of Object.entries(publicPages)) {
     const html = withPageMeta(shell, siteOrigin + path, meta)
@@ -131,7 +133,7 @@ export async function routePagesToStaticShell(opts: {
     const file = `${path}.html`
     await mkdir(dirname(join(staticDir, file)), { recursive: true })
     await writeFile(join(staticDir, file), html)
-    pageCopies.push({ src: `^${escapeRegExp(path)}/?$`, dest: file })
+    pageCopies.push({ src: `^${escapeRegExp(path)}/?$`, dest: file, caseSensitive: true })
   }
   const firstPage = config.routes.findIndex(r => r.dest === SHELL)
   config.routes.splice(firstPage, 0, ...pageCopies)

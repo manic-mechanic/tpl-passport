@@ -44,4 +44,8 @@ describe('sitemap', () => {
     expect(xml).toContain('<loc>https://www.librarypassport.ca/</loc>')
     expect(xml).toContain('<loc>https://www.librarypassport.ca/branch/AB</loc>')
   })
+
+  it('escapes paths for XML', () => {
+    expect(sitemapXml(['/day-trips/a&b'])).toContain('<loc>https://www.librarypassport.ca/day-trips/a&amp;b</loc>')
+  })
 })
