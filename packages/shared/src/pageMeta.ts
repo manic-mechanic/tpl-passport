@@ -36,7 +36,7 @@ function buildPages(): Map<string, PageMeta> {
     }],
     ['/explore/events', {
       title: withSite('What\'s on'),
-      description: 'Events at Toronto Public Library branches this week.',
+      description: 'Explore this week\'s events at Toronto Public Library.',
     }],
     ['/explore/extra', {
       title: withSite('Extra Credit'),
