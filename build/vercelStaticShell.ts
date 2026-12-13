@@ -1,4 +1,4 @@
-// Points the app's page routes at a static index.html in Vercel's build
+// Points the app's page routes at static copies of index.html in Vercel's build
 // output, in place of the Nitro server function.
 //
 // The app is a SPA (ssr: false), so every page is the same HTML shell. The
@@ -7,8 +7,9 @@
 // which meant a cold start on the first visit after any idle period. This
 // runs after the preset has written its output (Nitro's `compiled` hook):
 //
-// - routes whose destination is a page function now go to /index.html
-// - the final catch-all goes to /index.html too, except under the build
+// - routes whose destination is a page function now go to /_shell.html, a
+//   copy of the prerendered index.html
+// - the final catch-all goes to /_shell.html too, except under the build
 //   assets dir: a missing chunk there (e.g. an old one after a deploy) is
 //   a plain, uncached 404. Without this it got the HTML shell with a 200
 //   and the dir's year-long immutable cache header, from the function as
@@ -18,14 +19,52 @@
 //
 // Pages are identified from Nuxt's own page list (nitro.options.ssrRoutes),
 // so server routes (/api and anything else in server/) keep their functions.
+//
+// Each public page (packages/shared/src/pageMeta.ts) also gets its own copy
+// of the shell, with its title, description and canonical URL written in,
+// so crawlers and link previews see them without running the app. /branch/AB
+// is served from static/branch/AB.html, and so on, and index.html becomes
+// Home's. The shared shell names no canonical URL: pages served from it
+// aren't public, and it shouldn't claim they're Home.
 
-import { access, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
+import { access, mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 type Route = { src?: string, dest?: string, handle?: string, status?: number, headers?: Record<string, string> }
 
 const FALLBACK = '/__fallback'
-const SHELL = '/index.html'
+// The prerendered page; it becomes Home's copy when there are public pages.
+const PRERENDERED = '/index.html'
+// The shared shell every other page is served from: the prerendered page
+// as built, with the site's title and description and no canonical URL.
+const SHELL = '/_shell.html'
+
+export interface PageMeta { title: string, description: string }
+
+const escapeHtml = (text: string) => text
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+// The shell with a page's title, description and canonical URL in place of
+// the site's. Throws if the shell no longer has a tag this replaces, so a
+// change to the head in nuxt.config.ts can't silently drop them.
+export function withPageMeta(shell: string, url: string, meta: PageMeta): string {
+  const title = escapeHtml(meta.title)
+  const description = escapeHtml(meta.description)
+  const replacements: [RegExp, string][] = [
+    [/<title>[^<]*<\/title>/, `<title>${title}</title>`],
+    [/<meta name="description" content="[^"]*">/, `<meta name="description" content="${description}">`],
+    [/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${title}">`],
+    [/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${description}"><meta property="og:url" content="${escapeHtml(url)}"><link rel="canonical" href="${escapeHtml(url)}">`],
+  ]
+  let html = shell
+  for (const [pattern, replacement] of replacements) {
+    if (!pattern.test(html)) throw new Error(`The HTML shell has no ${pattern.source} to fill in for ${url}. Check app.head in nuxt.config.ts.`)
+    html = html.replace(pattern, () => replacement)
+  }
+  return html
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // The function path the Vercel preset uses for a route pattern
 // (nitropack's normalizeRouteDest): /branch/:id -> /branch/[id].
@@ -43,14 +82,18 @@ export async function routePagesToStaticShell(opts: {
   outputDir: string
   pageRoutes: string[]
   buildAssetsDir: string
-}): Promise<{ pageRoutes: number, removedFunctions: number }> {
-  const { outputDir, buildAssetsDir } = opts
+  // Public pages by path, and the site's address for their canonical URLs.
+  publicPages?: Record<string, PageMeta>
+  siteOrigin?: string
+}): Promise<{ pageRoutes: number, removedFunctions: number, publicPages: number }> {
+  const { outputDir, buildAssetsDir, publicPages = {}, siteOrigin = '' } = opts
   const staticDir = join(outputDir, 'static')
   const functionsDir = join(outputDir, 'functions')
 
-  await access(join(staticDir, 'index.html')).catch(() => {
+  const shell = await readFile(join(staticDir, PRERENDERED), 'utf8').catch(() => {
     throw new Error(`Vercel output has no static/index.html. Is "/" prerendered (routeRules in nuxt.config.ts)?`)
   })
+  await writeFile(join(staticDir, SHELL), shell)
 
   const pageFunctions = new Set(opts.pageRoutes.map(functionPathFor).filter(path => path !== '/'))
   pageFunctions.add('/index')
@@ -75,6 +118,24 @@ export async function routePagesToStaticShell(opts: {
     { src: `${assetsPrefix}/(.*)`, status: 404, headers: { 'cache-control': 'no-store' } },
     { src: '/(.*)', dest: SHELL },
   )
+
+  // Public pages' own copies of the shell, routed ahead of the page routes
+  // that would send them to the shared one.
+  const pageCopies: Route[] = []
+  for (const [path, meta] of Object.entries(publicPages)) {
+    const html = withPageMeta(shell, siteOrigin + path, meta)
+    if (path === '/') {
+      await writeFile(join(staticDir, PRERENDERED), html)
+      continue
+    }
+    const file = `${path}.html`
+    await mkdir(dirname(join(staticDir, file)), { recursive: true })
+    await writeFile(join(staticDir, file), html)
+    pageCopies.push({ src: `^${escapeRegExp(path)}/?$`, dest: file })
+  }
+  const firstPage = config.routes.findIndex(r => r.dest === SHELL)
+  config.routes.splice(firstPage, 0, ...pageCopies)
+
   await writeFile(configPath, JSON.stringify(config, null, 2))
 
   let removedFunctions = 0
@@ -92,5 +153,5 @@ export async function routePagesToStaticShell(opts: {
     }
   }
 
-  return { pageRoutes, removedFunctions }
+  return { pageRoutes, removedFunctions, publicPages: Object.keys(publicPages).length }
 }
