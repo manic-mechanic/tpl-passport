@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pageMeta, physicalBranches, publicPaths, SITE_DESCRIPTION } from '@tpl-passport/shared'
 import { sitemapXml } from '../server/lib/sitemap'
+import { EXPLORE_TABS, TRIP_MODES } from '../app/lib/exploreRoutes'
 
 describe('public pages', () => {
   it('lists each public page once, and no personal ones', () => {
@@ -24,6 +25,15 @@ describe('public pages', () => {
     expect(pageMeta('/')).toEqual({ title: 'Library Passport', description: SITE_DESCRIPTION })
     expect(pageMeta('/branch/AB')?.title).toBe('Albion branch · Library Passport')
     expect(pageMeta('/branch/AB/')).toEqual(pageMeta('/branch/AB'))
+  })
+
+  it('names each Explore tab as the tab bar does, and covers every tab', () => {
+    const tabPaths = EXPLORE_TABS.flatMap(tab =>
+      tab.path === '/explore/trips' ? TRIP_MODES.map(mode => ({ path: `${tab.path}/${mode}`, label: tab.label })) : [tab])
+    for (const { path, label } of tabPaths) {
+      const title = pageMeta(path)?.title ?? ''
+      expect(title.toLowerCase(), path).toContain(label.toLowerCase())
+    }
   })
 })
 
