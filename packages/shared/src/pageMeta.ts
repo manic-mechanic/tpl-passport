@@ -24,23 +24,23 @@ function buildPages(): Map<string, PageMeta> {
     ['/', { title: SITE_NAME, description: SITE_DESCRIPTION }],
     ['/explore/branches', {
       title: withSite('Branches'),
-      description: `All ${sortedBranches.length} Toronto Public Library branches with hours, events, directions and phone numbers. Search by name or find the nearest, and check in to collect each stamp.`,
+      description: `All ${sortedBranches.length} Toronto Public Library branches, with hours, events and directions.`,
     }],
     ['/explore/trips/transit', {
       title: withSite('Day trips by transit'),
-      description: `Day trips by TTC: all ${tourData.routes.length} Your Library Tour routes between Toronto Public Library branches, with every ride and where to board it.`,
+      description: `The ${tourData.routes.length} Your Library Tour routes between Toronto Public Library branches, by TTC.`,
     }],
     ['/explore/trips/walking', {
       title: withSite('Walking day trips'),
-      description: 'Walking day trips through Toronto neighbourhoods, each linking four or five Toronto Public Library branches, with time estimates and directions.',
+      description: 'Walking routes that link four or five Toronto Public Library branches.',
     }],
     ['/explore/events', {
       title: withSite('What\'s on'),
-      description: 'What\'s on at Toronto Public Library branches this week. Filter by branch, time of day and age, or see what\'s nearest you.',
+      description: 'Events at Toronto Public Library branches this week.',
     }],
     ['/explore/extra', {
       title: withSite('Extra Credit'),
-      description: 'The Library Passport badges you\'re closest to earning, and the branches that would earn them.',
+      description: 'Badges you\'re close to earning, and the branches that would earn them.',
     }],
   ])
   for (const trip of routesData) {
@@ -49,14 +49,14 @@ function buildPages(): Map<string, PageMeta> {
   for (const tour of tourData.routes) {
     pages.set(`/tour/${tour.id}`, {
       title: withSite(tour.title),
-      description: `${tour.title}: ${tour.branches.length} Toronto Public Library branches by TTC, with every ride and where to board it. Part of the Your Library Tour.`,
+      description: `Your Library Tour route ${tour.id}: ${tour.branches.length} Toronto Public Library branches by TTC, ${tour.title}.`,
     })
   }
   for (const branch of sortedBranches) {
     const street = branch.Address.split(',')[0]
     pages.set(`/branch/${branch.BranchCode}`, {
       title: withSite(`${branch.BranchName} branch`),
-      description: `${branch.BranchName} branch, ${street}: today's hours, upcoming events, directions and phone number. Check in to collect its stamp on your Library Passport.`,
+      description: `${branch.BranchName} branch, ${street}. Hours, events and directions.`,
     })
   }
   return pages
