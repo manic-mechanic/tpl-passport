@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { functionPathFor, routePagesToStaticShell } from '../build/vercelStaticShell'
+import { functionPathFor, routePagesToStaticShell, withPageMeta } from '../build/vercelStaticShell'
 
 // A trimmed copy of what Nitro's Vercel preset writes for this app.
 const presetRoutes = [
@@ -24,10 +24,15 @@ const functions = ['__fallback', '__nuxt_error', 'index', 'settings', 'explore',
 
 let dir: string
 
+const shellHtml = '<!DOCTYPE html><html><head><title>Library Passport</title>'
+  + '<meta name="description" content="Site description."><meta property="og:type" content="website">'
+  + '<meta property="og:title" content="Library Passport"><meta property="og:description" content="Site description.">'
+  + '</head><body></body></html>'
+
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'vercel-output-'))
   await mkdir(join(dir, 'static'), { recursive: true })
-  await writeFile(join(dir, 'static', 'index.html'), '<!doctype html>')
+  await writeFile(join(dir, 'static', 'index.html'), shellHtml)
   await writeFile(join(dir, 'config.json'), JSON.stringify({ version: 3, routes: presetRoutes }))
   for (const name of functions) {
     const path = join(dir, 'functions', `${name}.func`)
@@ -52,11 +57,12 @@ describe('functionPathFor', () => {
 })
 
 describe('routePagesToStaticShell', () => {
-  it('sends page routes to index.html and leaves server routes alone', async () => {
-    expect(await run()).toEqual({ pageRoutes: 3, removedFunctions: 4 })
+  it('sends page routes to the shared shell and leaves server routes alone', async () => {
+    expect(await run()).toEqual({ pageRoutes: 3, removedFunctions: 4, publicPages: 0 })
+    expect(await readFile(join(dir, 'static', '_shell.html'), 'utf8')).toBe(shellHtml)
     const dests = Object.fromEntries((await routes()).filter((r: { dest?: string }) => r.dest).map((r: { src: string, dest: string }) => [r.src, r.dest]))
-    expect(dests['/settings']).toBe('/index.html')
-    expect(dests['/branch/(?<id>[^/]+)']).toBe('/index.html')
+    expect(dests['/settings']).toBe('/_shell.html')
+    expect(dests['/branch/(?<id>[^/]+)']).toBe('/_shell.html')
     expect(dests['/api/all-events']).toBe('/api/all-events')
     expect(dests['/health']).toBe('/health')
     expect(dests['(?<__isr_route>/__nuxt_error)']).toBe('/__fallback')
@@ -67,7 +73,7 @@ describe('routePagesToStaticShell', () => {
     const tail = (await routes()).slice(-2)
     expect(tail).toEqual([
       { src: '/_nuxt/(.*)', status: 404, headers: { 'cache-control': 'no-store' } },
-      { src: '/(.*)', dest: '/index.html' },
+      { src: '/(.*)', dest: '/_shell.html' },
     ])
   })
 
@@ -81,8 +87,51 @@ describe('routePagesToStaticShell', () => {
     await rm(join(dir, 'static', 'index.html'))
     await expect(run()).rejects.toThrow(/no static\/index.html/)
 
-    await writeFile(join(dir, 'static', 'index.html'), '<!doctype html>')
+    await writeFile(join(dir, 'static', 'index.html'), shellHtml)
     await writeFile(join(dir, 'config.json'), JSON.stringify({ routes: presetRoutes.slice(0, -1) }))
     await expect(run()).rejects.toThrow(/no "\/\(\.\*\)" -> \/__fallback catch-all/)
+  })
+
+  it('writes each public page its own copy of the shell, routed ahead of the page routes', async () => {
+    const result = await routePagesToStaticShell({
+      outputDir: dir,
+      pageRoutes,
+      buildAssetsDir: '/_nuxt/',
+      siteOrigin: 'https://example.ca',
+      publicPages: {
+        '/': { title: 'Library Passport', description: 'Home.' },
+        '/branch/AB': { title: 'Albion branch', description: 'Albion.' },
+      },
+    })
+    expect(result.publicPages).toBe(2)
+
+    const home = await readFile(join(dir, 'static', 'index.html'), 'utf8')
+    expect(home).toContain('<link rel="canonical" href="https://example.ca/">')
+    expect(await readFile(join(dir, 'static', '_shell.html'), 'utf8')).toBe(shellHtml)
+    const albion = await readFile(join(dir, 'static', 'branch', 'AB.html'), 'utf8')
+    expect(albion).toContain('<title>Albion branch</title>')
+    expect(albion).toContain('<link rel="canonical" href="https://example.ca/branch/AB">')
+
+    const all = await routes()
+    const copy = all.findIndex((r: { dest?: string }) => r.dest === '/branch/AB.html')
+    const branchPages = all.findIndex((r: { src?: string }) => r.src === '/branch/(?<id>[^/]+)')
+    expect(all[copy]).toEqual({ src: '^/branch/AB/?$', dest: '/branch/AB.html', caseSensitive: true })
+    expect(copy).toBeGreaterThan(all.findIndex((r: { handle?: string }) => r.handle === 'filesystem'))
+    expect(copy).toBeLessThan(branchPages)
+  })
+})
+
+describe('withPageMeta', () => {
+  it('fills in the title, description and canonical URL, escaped', () => {
+    const html = withPageMeta(shellHtml, 'https://example.ca/x', { title: 'What\'s on & more', description: 'A "quoted" <b>' })
+    expect(html).toContain('<title>What\'s on &amp; more</title>')
+    expect(html).toContain('<meta name="description" content="A &quot;quoted&quot; &lt;b&gt;">')
+    expect(html).toContain('<meta property="og:title" content="What\'s on &amp; more">')
+    expect(html).toContain('<meta property="og:url" content="https://example.ca/x"><link rel="canonical" href="https://example.ca/x">')
+    expect(html).not.toContain('Site description.')
+  })
+
+  it('fails if the shell is missing a tag it fills in', () => {
+    expect(() => withPageMeta('<html><head><title>x</title></head></html>', '/', { title: 'a', description: 'b' })).toThrow(/no <meta name="description"/)
   })
 })
