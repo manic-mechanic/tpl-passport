@@ -24,15 +24,15 @@ function buildPages(): Map<string, PageMeta> {
     ['/', { title: SITE_NAME, description: SITE_DESCRIPTION }],
     ['/explore/branches', {
       title: withSite('Branches'),
-      description: `All ${sortedBranches.length} Toronto Public Library branches, with hours, events and directions.`,
+      description: 'Hours, events and directions for every Toronto Public Library location.',
     }],
     ['/explore/trips/transit', {
       title: withSite('Day trips by transit'),
-      description: `The ${tourData.routes.length} Your Library Tour routes between Toronto Public Library branches, by TTC.`,
+      description: 'Curated transit routes to tour the Toronto Public Library by TTC.',
     }],
     ['/explore/trips/walking', {
       title: withSite('Walking day trips'),
-      description: 'Walking routes that link four or five Toronto Public Library branches.',
+      description: 'Curated walking routes to tour the Toronto Public Library on foot.',
     }],
     ['/explore/events', {
       title: withSite('What\'s on'),
@@ -40,7 +40,7 @@ function buildPages(): Map<string, PageMeta> {
     }],
     ['/explore/extra', {
       title: withSite('Extra Credit'),
-      description: 'Badges you\'re close to earning, and the branches that would earn them.',
+      description: 'Visit libraries, collect stamps, and complete challenges to earn extra credit.',
     }],
   ])
   for (const trip of routesData) {
@@ -49,7 +49,7 @@ function buildPages(): Map<string, PageMeta> {
   for (const tour of tourData.routes) {
     pages.set(`/tour/${tour.id}`, {
       title: withSite(tour.title),
-      description: `Your Library Tour route ${tour.id}: ${tour.branches.length} Toronto Public Library branches by TTC, ${tour.title}.`,
+      description: `Tour route ${tour.id}: ${tour.branches.length} Toronto Public Library branches by TTC, ${tour.title}.`,
     })
   }
   for (const branch of sortedBranches) {
