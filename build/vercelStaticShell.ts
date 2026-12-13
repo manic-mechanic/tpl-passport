@@ -20,12 +20,9 @@
 // Pages are identified from Nuxt's own page list (nitro.options.ssrRoutes),
 // so server routes (/api and anything else in server/) keep their functions.
 //
-// Each public page (packages/shared/src/pageMeta.ts) also gets its own copy
-// of the shell, with its title, description and canonical URL written in,
-// so crawlers and link previews see them without running the app. /branch/AB
-// is served from static/branch/AB.html, and so on, and index.html becomes
-// Home's. The shared shell names no canonical URL: pages served from it
-// aren't public, and it shouldn't claim they're Home.
+// Each public page also gets its own copy with its title, description and
+// canonical URL, for crawlers that don't run JS. The shared shell has no
+// canonical, so private pages don't claim to be Home.
 
 import { access, mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -33,10 +30,7 @@ import { dirname, join } from 'node:path'
 type Route = { src?: string, dest?: string, handle?: string, status?: number, headers?: Record<string, string>, caseSensitive?: boolean }
 
 const FALLBACK = '/__fallback'
-// The prerendered page; it becomes Home's copy when there are public pages.
 const PRERENDERED = '/index.html'
-// The shared shell every other page is served from: the prerendered page
-// as built, with the site's title and description and no canonical URL.
 const SHELL = '/_shell.html'
 
 export interface PageMeta { title: string, description: string }
@@ -44,9 +38,7 @@ export interface PageMeta { title: string, description: string }
 const escapeHtml = (text: string) => text
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-// The shell with a page's title, description and canonical URL in place of
-// the site's. Throws if the shell no longer has a tag this replaces, so a
-// change to the head in nuxt.config.ts can't silently drop them.
+// Throws if a tag is missing, so a change to app.head can't silently drop them.
 export function withPageMeta(shell: string, url: string, meta: PageMeta): string {
   const title = escapeHtml(meta.title)
   const description = escapeHtml(meta.description)
@@ -82,7 +74,6 @@ export async function routePagesToStaticShell(opts: {
   outputDir: string
   pageRoutes: string[]
   buildAssetsDir: string
-  // Public pages by path, and the site's address for their canonical URLs.
   publicPages?: Record<string, PageMeta>
   siteOrigin?: string
 }): Promise<{ pageRoutes: number, removedFunctions: number, publicPages: number }> {
@@ -119,10 +110,8 @@ export async function routePagesToStaticShell(opts: {
     { src: '/(.*)', dest: SHELL },
   )
 
-  // Public pages' own copies of the shell, routed ahead of the page routes
-  // that would send them to the shared one. Case-sensitive, as the app's
-  // routes are: Vercel matches src case-insensitively by default, which
-  // would give /branch/ab Albion's title while the app shows not-found.
+  // Case-sensitive like the app's routes. Vercel's default would give
+  // /branch/ab Albion's title while the app shows not-found.
   const pageCopies: Route[] = []
   for (const [path, meta] of Object.entries(publicPages)) {
     const html = withPageMeta(shell, siteOrigin + path, meta)

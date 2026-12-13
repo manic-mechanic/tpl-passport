@@ -45,10 +45,7 @@ export default defineNuxtConfig({
       title: SITE_NAME,
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-        // Search and link previews, in the static shell so crawlers and chat
-        // apps that don't run JS see them too. Without a description Google
-        // built its snippet from Home's text. On Vercel, public pages get
-        // their own (build/vercelStaticShell.ts); app.vue sets the same ones.
+        // In the static shell for crawlers and link previews that don't run JS.
         { name: 'description', content: SITE_DESCRIPTION },
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: SITE_NAME },
@@ -164,7 +161,6 @@ export default defineNuxtConfig({
   // any idle period. That bakes NUXT_PUBLIC_* values into the HTML at build
   // time, so on Vercel they take effect on the next deploy, not at runtime.
   // Other builds (CI's node server) keep reading them per request.
-  // /sitemap.xml (server/routes) is prerendered to a static file the same way.
   routeRules: isVercelBuild ? { '/': { prerender: true }, '/sitemap.xml': { prerender: true } } : {},
 
   nitro: {

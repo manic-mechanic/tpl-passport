@@ -43,10 +43,6 @@ const passport = usePassportStore()
 // Name the page's own path (after any redirect) on the site's address,
 // without its query or a trailing slash. Not in error.vue: error pages
 // should name no canonical.
-// Public pages get their title and description from pageMeta, the same
-// values the build writes into their static HTML (build/vercelStaticShell),
-// so the page says the same thing before and after the app runs. Others
-// keep the site's.
 const route = useRoute()
 const canonicalPath = computed(() => route.path === '/' ? '/' : route.path.replace(/\/+$/, ''))
 const meta = computed(() => pageMeta(canonicalPath.value) ?? { title: SITE_NAME, description: SITE_DESCRIPTION })

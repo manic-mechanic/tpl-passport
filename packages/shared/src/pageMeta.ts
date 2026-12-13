@@ -1,8 +1,5 @@
-// Titles and descriptions for the public pages: the ones anyone can open
-// without a passport, which search engines index. The build writes each
-// one into its own static copy of the HTML shell (build/vercelStaticShell),
-// app.vue sets the same values once the app runs, and /sitemap.xml lists
-// these paths.
+// Titles and descriptions for pages anyone can open without a passport.
+// Used by the static HTML build, app.vue and /sitemap.xml.
 
 import routesData from '../data/routes.json'
 import tourData from '../data/library-tour.json'
@@ -65,13 +62,10 @@ function buildPages(): Map<string, PageMeta> {
 let pages: Map<string, PageMeta> | undefined
 const allPages = () => (pages ??= buildPages())
 
-// The public paths, home first.
 export function publicPaths(): string[] {
   return [...allPages().keys()]
 }
 
-// The page's title and description, or undefined for a page that isn't
-// public (passport, history, settings, ...).
 export function pageMeta(path: string): PageMeta | undefined {
   return allPages().get(path === '/' ? '/' : path.replace(/\/+$/, ''))
 }

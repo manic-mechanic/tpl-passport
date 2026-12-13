@@ -1,5 +1,3 @@
-// /sitemap.xml: the public pages (packages/shared/src/pageMeta.ts). Personal
-// pages and redirect-only paths aren't public, so they're left out.
 import { publicPaths, SITE_ORIGIN } from '@tpl-passport/shared'
 
 const escapeXml = (text: string) => text
