@@ -24,6 +24,7 @@
 
 <script setup lang="ts">
 import * as Sentry from '@sentry/nuxt'
+import { pageMeta, SITE_DESCRIPTION, SITE_NAME, SITE_ORIGIN } from '@tpl-passport/shared'
 import { usePassportStore } from '~/stores/passport'
 import { BADGES, useBadgeCtx } from '~/composables/useBadges'
 import { authClient } from '~/lib/auth-client'
@@ -36,18 +37,24 @@ import { rememberAuthState, restoreAuthState, useAccount, useAuthKnown, useAuthS
 const { $posthog } = useNuxtApp()
 const passport = usePassportStore()
 
-// ── Canonical URL ────────────────────────────────────────────────────
+// ── Canonical URL, title and description ─────────────────────────────
 // Every path serves the same SPA shell, and /explore and /branches only
 // redirect in the browser, so Google sees several URLs showing one page.
 // Name the page's own path (after any redirect) on the site's address,
 // without its query or a trailing slash. Not in error.vue: error pages
 // should name no canonical.
 const route = useRoute()
+const canonicalPath = computed(() => route.path === '/' ? '/' : route.path.replace(/\/+$/, ''))
+const meta = computed(() => pageMeta(canonicalPath.value) ?? { title: SITE_NAME, description: SITE_DESCRIPTION })
 useHead({
-  link: computed(() => [{
-    rel: 'canonical',
-    href: `https://www.librarypassport.ca${route.path === '/' ? '/' : route.path.replace(/\/+$/, '')}`,
-  }]),
+  title: () => meta.value.title,
+  link: computed(() => [{ rel: 'canonical', href: `${SITE_ORIGIN}${canonicalPath.value}` }]),
+  meta: computed(() => [
+    { name: 'description', content: meta.value.description },
+    { property: 'og:title', content: meta.value.title },
+    { property: 'og:description', content: meta.value.description },
+    { property: 'og:url', content: `${SITE_ORIGIN}${canonicalPath.value}` },
+  ]),
 })
 
 // ── Achievement tracking ─────────────────────────────────────────────

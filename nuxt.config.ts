@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises'
 import pkg from './package.json'
 import { fileURLToPath } from 'node:url'
 import { routePagesToStaticShell } from './build/vercelStaticShell'
+import { pageMeta, publicPaths, SITE_DESCRIPTION, SITE_NAME, SITE_ORIGIN } from './packages/shared/src/pageMeta'
 import { POSTHOG_API_HOST, POSTHOG_ASSETS_HOST, POSTHOG_PROXY_PATH } from './app/lib/posthogProxy'
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url))
@@ -41,17 +42,15 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: 'Library Passport',
+      title: SITE_NAME,
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-        // Search and link previews. In the static shell rather than set per
-        // page, so crawlers and chat apps that don't run JS see it too.
-        // Without a description Google built its snippet from Home's text.
-        { name: 'description', content: 'Track your trips to the Toronto Public Library. Collect stamps, earn badges, find events, and save memories from your visits.' },
+        // In the static shell for crawlers and link previews that don't run JS.
+        { name: 'description', content: SITE_DESCRIPTION },
         { property: 'og:type', content: 'website' },
-        { property: 'og:site_name', content: 'Library Passport' },
-        { property: 'og:title', content: 'Library Passport' },
-        { property: 'og:description', content: 'Track your trips to the Toronto Public Library. Collect stamps, earn badges, find events, and save memories from your visits.' },
+        { property: 'og:site_name', content: SITE_NAME },
+        { property: 'og:title', content: SITE_NAME },
+        { property: 'og:description', content: SITE_DESCRIPTION },
         { property: 'og:image', content: 'https://www.librarypassport.ca/tpl-meta.png' },
         { name: 'twitter:card', content: 'summary' },
         // PWA + iOS installability
@@ -162,7 +161,7 @@ export default defineNuxtConfig({
   // any idle period. That bakes NUXT_PUBLIC_* values into the HTML at build
   // time, so on Vercel they take effect on the next deploy, not at runtime.
   // Other builds (CI's node server) keep reading them per request.
-  routeRules: isVercelBuild ? { '/': { prerender: true } } : {},
+  routeRules: isVercelBuild ? { '/': { prerender: true }, '/sitemap.xml': { prerender: true } } : {},
 
   nitro: {
     vercel: {
@@ -201,12 +200,14 @@ export default defineNuxtConfig({
       // the server function. See build/vercelStaticShell.ts.
       if (nitro.options.preset === 'vercel') {
         nitro.hooks.hook('compiled', async () => {
-          const { pageRoutes, removedFunctions } = await routePagesToStaticShell({
+          const { pageRoutes, removedFunctions, publicPages } = await routePagesToStaticShell({
             outputDir: nitro.options.output.dir,
             pageRoutes: nitro.options.ssrRoutes ?? [],
             buildAssetsDir: nitro.options.runtimeConfig.app.buildAssetsDir,
+            publicPages: Object.fromEntries(publicPaths().map(path => [path, pageMeta(path)!])),
+            siteOrigin: SITE_ORIGIN,
           })
-          nitro.logger.info(`Routed ${pageRoutes} page route(s) and the catch-all to the static /index.html shell; removed ${removedFunctions} page function(s)`)
+          nitro.logger.info(`Routed ${pageRoutes} page route(s) and the catch-all to the static /_shell.html; wrote ${publicPages} public page(s); removed ${removedFunctions} page function(s)`)
         })
       }
     },
