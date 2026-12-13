@@ -162,7 +162,8 @@ export default defineNuxtConfig({
   // any idle period. That bakes NUXT_PUBLIC_* values into the HTML at build
   // time, so on Vercel they take effect on the next deploy, not at runtime.
   // Other builds (CI's node server) keep reading them per request.
-  routeRules: isVercelBuild ? { '/': { prerender: true } } : {},
+  // /sitemap.xml (server/routes) is prerendered to a static file the same way.
+  routeRules: isVercelBuild ? { '/': { prerender: true }, '/sitemap.xml': { prerender: true } } : {},
 
   nitro: {
     vercel: {
