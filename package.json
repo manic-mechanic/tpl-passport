@@ -23,17 +23,17 @@
     "@fontsource/special-elite": "^5.3.1",
     "@opentelemetry/api": "^1.10.0",
     "@pinia/nuxt": "^1.0.4",
-    "@sentry/nuxt": "^11.28.0",
+    "@sentry/nuxt": "^11.29.0",
     "@tpl-passport/shared": "file:./packages/shared",
-    "better-auth": "^1.7.31",
+    "better-auth": "^1.7.32",
     "boring-avatars": "^2.0.4",
     "jsqr": "^1.4.0",
     "nuxt": "^4.7.1",
     "pinia": "^4.1.1",
-    "posthog-js": "^1.467.1",
+    "posthog-js": "^1.467.13",
     "vaul-vue": "^0.4.1",
     "vue": "^3.5.48",
-    "vue-router": "^5.7.6"
+    "vue-router": "^5.7.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -41,12 +41,12 @@
     "@playwright/test": "^1.66.1",
     "@types/node": "^24.19.5",
     "eslint": "^10.17.0",
-    "eslint-plugin-vue": "^10.13.0",
-    "globals": "^17.15.0",
+    "eslint-plugin-vue": "^10.14.0",
+    "globals": "^17.15.1",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2",
-    "vue-tsc": "^3.4.3"
+    "vue-tsc": "^3.4.4"
   },
   "overrides": {
     "readdir-glob": "^4.0.0"
